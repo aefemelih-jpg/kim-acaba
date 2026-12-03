@@ -14,6 +14,7 @@ const MAX_NAME_LENGTH = 16;
 const MAX_JOIN_ATTEMPTS_PER_SOCKET = 30;
 const MAX_QUESTION_LENGTH = 120;
 const MODES = ['normal', 'kaos', 'ask', 'duello', 'ozel'];
+const QUESTION_COUNTS = [10, 15, 20];
 const MAX_SEEN_FROM_CLIENT = 200;
 const MAX_GROUP_HISTORY = 1000;
 
@@ -176,6 +177,8 @@ function createGameServer(overrides = {}) {
       code: room.code,
       phase: room.phase,
       mode: room.mode,
+      questionCount: room.questionCount,
+      questionCounts: QUESTION_COUNTS,
       locked: room.locked,
       hostId: room.hostId,
       minPlayers: config.minPlayers,
@@ -428,6 +431,7 @@ function createGameServer(overrides = {}) {
         code: generateCode(),
         phase: 'lobby',
         mode: 'normal',
+        questionCount: config.roundsPerGame,
         locked: false,
         banned: new Set(),
         customQuestions: [],
@@ -577,7 +581,7 @@ function createGameServer(overrides = {}) {
         }
       }
 
-      room.deck = pickDeck(bank, seen, Math.min(config.roundsPerGame, bank.length));
+      room.deck = pickDeck(bank, seen, Math.min(room.questionCount, bank.length));
       room.seen[room.mode] = seen;
       if (groupKey) {
         groupHistory.delete(groupKey);
@@ -599,6 +603,17 @@ function createGameServer(overrides = {}) {
       }
       if (!MODES.includes(data.mode)) return reply({ ok: false, error: 'Geçersiz mod.' });
       context.room.mode = data.mode;
+      broadcast(context.room);
+      return reply({ ok: true });
+    });
+
+    on('setQuestionCount', (data, reply) => {
+      const context = hostContext(socket);
+      if (!context || context.room.phase !== 'lobby') {
+        return reply({ ok: false, error: 'Soru sayısını sadece oda kurucusu seçebilir.' });
+      }
+      if (!QUESTION_COUNTS.includes(data.count)) return reply({ ok: false, error: 'Geçersiz soru sayısı.' });
+      context.room.questionCount = data.count;
       broadcast(context.room);
       return reply({ ok: true });
     });

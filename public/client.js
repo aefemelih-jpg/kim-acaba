@@ -237,6 +237,13 @@
     }
     $('mode-hint').textContent = isHost() ? '' : 'Modu kurucu seçer';
 
+    for (const button of $('count-options').children) {
+      const selected = Number(button.dataset.count) === state.questionCount;
+      button.classList.toggle('selected', selected);
+      button.setAttribute('aria-pressed', String(selected));
+      button.disabled = !isHost();
+    }
+
     $('custom-panel').hidden = state.mode !== 'ozel';
     $('custom-count').textContent = `${state.customQuestions.length}/${state.maxCustomQuestions}`;
     $('custom-list').replaceChildren(...state.customQuestions.map((question) => {
@@ -491,6 +498,11 @@
   $('mode-options').addEventListener('click', (event) => {
     const button = event.target.closest('.mode-option');
     if (button && isHost()) request('setMode', { mode: button.dataset.mode });
+  });
+
+  $('count-options').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-count]');
+    if (button && isHost()) request('setQuestionCount', { count: Number(button.dataset.count) });
   });
 
   $('question-form').addEventListener('submit', async (event) => {

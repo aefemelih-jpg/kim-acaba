@@ -383,6 +383,20 @@ test('kurucu oyuncuyu atar, atılan aynı isimle geri giremez', async () => {
   assert.equal((await send(again, 'joinRoom', { code, name: 'Başka Biri' })).ok, true);
 });
 
+test('kurucu soru sayısını 10, 15 veya 20 seçer ve o kadar soru sorulur', async () => {
+  const { sockets } = await fullRoom(['Fikret', 'Gizem', 'Halil', 'İpek']);
+  assert.equal((await send(sockets[1], 'setQuestionCount', { count: 15 })).ok, false, 'sadece kurucu seçer');
+  assert.equal((await send(sockets[0], 'setQuestionCount', { count: 12 })).ok, false, 'sadece 10/15/20');
+  const changed = waitForState(sockets[1], (state) => state.questionCount === 15);
+  assert.equal((await send(sockets[0], 'setQuestionCount', { count: 15 })).ok, true);
+  await changed;
+
+  // Test soru hazinesinde 3 soru var; 15 seçilse de hazinedeki kadar sorulur.
+  const started = waitForState(sockets[1], (state) => state.phase === 'question');
+  await send(sockets[0], 'startGame');
+  assert.equal((await started).totalRounds, 3);
+});
+
 test('kilitli odaya yeni kimse giremez, kilit açılınca girilir', async () => {
   const { sockets, code } = await fullRoom(['Bora', 'Cem']);
   assert.equal((await send(sockets[1], 'setLocked', { locked: true })).ok, false);

@@ -134,6 +134,15 @@
             <span>Soruları odadakiler yazar</span>
           </button>
         </div>
+
+        <div class="count-row">
+          <h3>Soru sayısı</h3>
+          <div id="count-options" class="segmented count-options" role="group" aria-label="Soru sayısı">
+            <button class="segment" type="button" data-count="10">10</button>
+            <button class="segment" type="button" data-count="15">15</button>
+            <button class="segment" type="button" data-count="20">20</button>
+          </div>
+        </div>
       </div>
 
       <div id="custom-panel" class="card custom-panel" hidden>
@@ -146,7 +155,7 @@
                  aria-label="Yeni soru" placeholder="Örn. Grubun en cimrisi kim?">
           <button class="button secondary" type="submit">Ekle</button>
         </form>
-        <p class="hint">Soruyu kimin yazdığı görünmez. Her oyunda en fazla 10 soru sorulur; kırıcı soruları oda kurucusu silebilir.</p>
+        <p class="hint">Soruyu kimin yazdığı görünmez. Her oyunda seçilen soru sayısı kadarı sorulur; kırıcı soruları oda kurucusu silebilir.</p>
         <ul id="custom-list" class="custom-list"></ul>
       </div>
 

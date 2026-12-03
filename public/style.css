@@ -375,6 +375,14 @@ input.invalid:focus { box-shadow: 0 0 0 4px #fde2e2; }
 }
 .mode-option:disabled:not(.selected) { opacity: 0.6; }
 
+/* Soru sayısı */
+.count-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.count-row h3 { margin: 0; font-size: 0.98rem; font-weight: 800; }
+.count-options { grid-template-columns: repeat(3, 64px); }
+.count-options .segment { min-height: 40px; font-family: var(--display); font-size: 1.05rem; }
+.count-options .segment:disabled { cursor: default; }
+.count-options .segment:disabled:not(.selected) { opacity: 0.55; }
+
 /* Özel sorular */
 .custom-panel { display: flex; flex-direction: column; gap: 10px; }
 .custom-panel .section-title { margin-bottom: 0; }
