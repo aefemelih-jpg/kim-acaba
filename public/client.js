@@ -373,23 +373,87 @@
     $('finished-wait').hidden = isHost();
   }
 
-  $('create-button').addEventListener('click', async () => {
-    const reply = await request('createRoom', { name: $('name-input').value });
+  // --- Giriş ekranı: "Odaya katıl" ve "Oda kur" sekmeleri ---
+  const NAME_KEY = 'kim-acaba-isim';
+
+  function selectTab(tab) {
+    for (const button of document.querySelectorAll('.segment')) {
+      const selected = button.dataset.tab === tab;
+      button.classList.toggle('selected', selected);
+      button.setAttribute('aria-selected', String(selected));
+    }
+    $('join-panel').hidden = tab !== 'join';
+    $('create-panel').hidden = tab !== 'create';
+  }
+
+  function showFieldError(input, errorId, message) {
+    const error = $(errorId);
+    error.textContent = message;
+    error.hidden = false;
+    input.classList.add('invalid');
+    input.classList.remove('shake');
+    void input.offsetWidth; // Sallanma animasyonu her seferinde yeniden oynasın.
+    input.classList.add('shake');
+    input.focus();
+  }
+
+  function clearFieldError(input, errorId) {
+    $(errorId).hidden = true;
+    input.classList.remove('invalid', 'shake');
+  }
+
+  function rememberName(name) {
+    try { localStorage.setItem(NAME_KEY, name); } catch { /* depolama kapalı olabilir */ }
+  }
+
+  // İki sekmedeki isim kutusu aynı ismi gösterir; son kullanılan isim hatırlanır.
+  try {
+    const savedName = localStorage.getItem(NAME_KEY) ?? '';
+    for (const input of document.querySelectorAll('.name-input')) input.value = savedName;
+  } catch { /* depolama kapalı olabilir */ }
+
+  for (const input of document.querySelectorAll('.name-input')) {
+    input.addEventListener('input', () => {
+      for (const other of document.querySelectorAll('.name-input')) {
+        if (other !== input) other.value = input.value;
+      }
+      clearFieldError($('join-name-input'), 'join-name-error');
+      clearFieldError($('create-name-input'), 'create-name-error');
+    });
+  }
+
+  for (const button of document.querySelectorAll('.segment')) {
+    button.addEventListener('click', () => selectTab(button.dataset.tab));
+  }
+
+  $('create-panel').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const input = $('create-name-input');
+    const name = input.value.trim();
+    if (!name) return showFieldError(input, 'create-name-error', 'Önce adını yaz.');
+    rememberName(name);
+    const reply = await request('createRoom', { name });
     if (reply.ok) applySession(reply);
   });
 
-  $('join-button').addEventListener('click', async () => {
-    const reply = await request('joinRoom', { name: $('name-input').value, code: $('code-input').value });
+  $('join-panel').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const codeInput = $('code-input');
+    const nameInput = $('join-name-input');
+    const code = codeInput.value;
+    const name = nameInput.value.trim();
+    if (code.length !== 4) return showFieldError(codeInput, 'code-error', 'Oda kodu 4 haneli olmalı.');
+    if (!name) return showFieldError(nameInput, 'join-name-error', 'Adını yazmayı unuttun! Arkadaşların seni bu isimle görecek.');
+    rememberName(name);
+    const reply = await request('joinRoom', { name, code });
     if (reply.ok) applySession(reply);
   });
 
-  // Oda koduna sadece rakam yazılabilir.
+  // Oda koduna sadece rakam yazılabilir; 4 hane bitince isim kutusuna geçilir.
   $('code-input').addEventListener('input', (event) => {
     event.target.value = event.target.value.replace(/\D/g, '').slice(0, 4);
-  });
-
-  $('code-input').addEventListener('keydown', (event) => {
-    if (event.key === 'Enter') $('join-button').click();
+    clearFieldError(event.target, 'code-error');
+    if (event.target.value.length === 4 && !$('join-name-input').value.trim()) $('join-name-input').focus();
   });
 
   $('mode-options').addEventListener('click', (event) => {

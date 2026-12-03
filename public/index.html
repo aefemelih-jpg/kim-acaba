@@ -30,20 +30,38 @@
       </header>
 
       <div class="card stack">
-        <label class="field">
-          <span>Adın</span>
-          <input id="name-input" type="text" maxlength="16" autocomplete="off" placeholder="Örn. Ayşe">
-        </label>
-
-        <button id="create-button" class="button primary" type="button">Yeni oda kur</button>
-
-        <div class="divider"><span>ya da bir odaya katıl</span></div>
-
-        <div class="join-row">
-          <input id="code-input" class="code-input" type="text" maxlength="4" autocomplete="off"
-                 inputmode="numeric" pattern="[0-9]*" spellcheck="false" placeholder="0000" aria-label="Oda kodu">
-          <button id="join-button" class="button secondary" type="button">Katıl</button>
+        <div class="segmented" role="tablist" aria-label="Ne yapmak istiyorsun?">
+          <button id="tab-join" class="segment selected" type="button" role="tab" aria-selected="true" data-tab="join">🚪 Odaya katıl</button>
+          <button id="tab-create" class="segment" type="button" role="tab" aria-selected="false" data-tab="create">✨ Oda kur</button>
         </div>
+
+        <!-- Odaya katıl -->
+        <form id="join-panel" class="stack" novalidate>
+          <label class="field">
+            <span><b class="step">1</b> Oda kodu</span>
+            <input id="code-input" class="code-input" type="text" maxlength="4" autocomplete="off"
+                   inputmode="numeric" pattern="[0-9]*" spellcheck="false" placeholder="0000">
+            <small id="code-error" class="field-error" hidden></small>
+          </label>
+          <label class="field">
+            <span><b class="step">2</b> Adın</span>
+            <input id="join-name-input" class="name-input" type="text" maxlength="16" autocomplete="off" placeholder="Örn. Ayşe">
+            <small id="join-name-error" class="field-error" hidden></small>
+          </label>
+          <button id="join-button" class="button primary" type="submit">Odaya katıl</button>
+          <p class="hint centered">Kodu, odayı kuran arkadaşından al.</p>
+        </form>
+
+        <!-- Oda kur -->
+        <form id="create-panel" class="stack" novalidate hidden>
+          <label class="field">
+            <span>Adın</span>
+            <input id="create-name-input" class="name-input" type="text" maxlength="16" autocomplete="off" placeholder="Örn. Ayşe">
+            <small id="create-name-error" class="field-error" hidden></small>
+          </label>
+          <button id="create-button" class="button primary" type="submit">Yeni oda kur</button>
+          <p class="hint centered">Odayı kurunca arkadaşlarına göndereceğin bir kod çıkacak.</p>
+        </form>
       </div>
     </section>
 

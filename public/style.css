@@ -134,9 +134,58 @@ input {
 }
 input::placeholder { color: #b6adb3; font-weight: 500; }
 input:focus { outline: none; background: var(--surface); border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
-.join-row { display: flex; gap: 10px; }
-.code-input { flex: 1; min-width: 0; letter-spacing: 0.4em; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; }
-.join-row .button { width: auto; flex: none; padding-inline: 26px; }
+.code-input {
+  font-family: var(--display);
+  font-size: 1.6rem;
+  letter-spacing: 0.45em;
+  padding-left: calc(16px + 0.45em);
+  font-weight: 700;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Katıl / Oda kur seçimi */
+.segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 16px;
+  background: var(--surface-soft);
+}
+.segment {
+  min-height: 46px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.98rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+.segment:hover:not(.selected) { color: var(--text); }
+.segment.selected { background: var(--surface); color: var(--accent-dark); box-shadow: 0 1px 2px rgb(50 30 90 / 0.08), 0 4px 12px rgb(50 30 90 / 0.08); }
+.segment:focus-visible { outline: 3px solid var(--accent-mid); outline-offset: 2px; }
+
+.step {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+  font-size: 0.75rem;
+  font-weight: 900;
+}
+.field-error { color: #d14343; font-size: 0.85rem; font-weight: 700; }
+input.invalid { border-color: #e57373; background: #fff5f5; }
+input.invalid:focus { box-shadow: 0 0 0 4px #fde2e2; }
+.shake { animation: shake 0.35s ease; }
+@keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
 
 /* Butonlar */
 .button {
