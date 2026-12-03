@@ -4,6 +4,9 @@
   "private": true,
   "description": "Arkadaş grupları için gerçek zamanlı, anonim oylamalı oda oyunu",
   "main": "server.js",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
