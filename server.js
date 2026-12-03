@@ -1,0 +1,635 @@
+const crypto = require('node:crypto');
+const http = require('node:http');
+const os = require('node:os');
+const path = require('node:path');
+const express = require('express');
+const { Server } = require('socket.io');
+const QUESTIONS = require('./questions');
+
+// Oda kodları sadece rakamlardan oluşur (örn. 4827).
+const CODE_ALPHABET = '0123456789';
+const CODE_LENGTH = 4;
+const MAX_NAME_LENGTH = 16;
+const MAX_JOIN_ATTEMPTS_PER_SOCKET = 30;
+const MAX_QUESTION_LENGTH = 120;
+const MODES = ['normal', 'kaos', 'ask', 'duello', 'ozel'];
+const MAX_SEEN_FROM_CLIENT = 200;
+const MAX_GROUP_HISTORY = 1000;
+
+const DEFAULTS = {
+  questionSeconds: 15,
+  roundsPerGame: 10,
+  minPlayers: 4,
+  maxPlayers: 12,
+  minCustomQuestions: 3,
+  maxCustomQuestions: 30,
+  lobbyGraceMs: 60_000,
+  emptyRoomMs: 5 * 60_000,
+  questionSets: QUESTIONS,
+};
+
+function cleanText(value, maxLength) {
+  if (typeof value !== 'string') return '';
+  const cleaned = value
+    .normalize('NFC')
+    .replace(/\p{C}/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return Array.from(cleaned).slice(0, maxLength).join('').trim();
+}
+
+function cleanName(value) {
+  return cleanText(value, MAX_NAME_LENGTH);
+}
+
+function nameKey(name) {
+  return name.toLocaleLowerCase('tr');
+}
+
+function shuffled(list) {
+  const copy = [...list];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = crypto.randomInt(i + 1);
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+// Yüzdelerin toplamı her zaman tam 100 olsun diye en büyük kalan yöntemi kullanılır.
+function calculateResults(players, votes) {
+  const counts = new Map(players.map((player) => [player.id, 0]));
+  for (const targetId of votes.values()) {
+    counts.set(targetId, counts.get(targetId) + 1);
+  }
+
+  const total = votes.size;
+  const rows = players.map((player) => {
+    const exact = total === 0 ? 0 : (counts.get(player.id) / total) * 100;
+    return { id: player.id, name: player.name, percent: Math.floor(exact), remainder: exact % 1 };
+  });
+
+  let missing = total === 0 ? 0 : 100 - rows.reduce((sum, row) => sum + row.percent, 0);
+  for (const row of [...rows].sort((a, b) => b.remainder - a.remainder)) {
+    if (missing <= 0) break;
+    row.percent += 1;
+    missing -= 1;
+  }
+
+  return rows
+    .sort((a, b) => b.percent - a.percent)
+    .map(({ id, name, percent }) => ({ id, name, percent }));
+}
+
+// Önce daha önce görülmemiş sorulardan seçer. Yeni soru yetmezse eksik kısmı
+// eskilerden tamamlar ve hafızayı sıfırlar; böylece tüm soru hazinesi döner durur.
+function pickDeck(bank, seen, count) {
+  const deck = shuffled(bank.filter((question) => !seen.has(question))).slice(0, count);
+  if (deck.length < count) {
+    const rest = shuffled(bank.filter((question) => !deck.includes(question)));
+    deck.push(...rest.slice(0, count - deck.length));
+    seen.clear();
+  }
+  for (const question of deck) seen.add(question);
+  return deck;
+}
+
+// En çok soruyu kazanan kişi (beraberlikte hepsi) "Gecenin Yıldızı" olur.
+function starOfTheGame(awards) {
+  const wins = new Map();
+  for (const award of awards) {
+    for (const winner of award.winners) {
+      const entry = wins.get(winner.id) ?? { name: winner.name, count: 0 };
+      entry.count += 1;
+      wins.set(winner.id, entry);
+    }
+  }
+  const best = Math.max(0, ...[...wins.values()].map((entry) => entry.count));
+  if (best === 0) return null;
+  return {
+    names: [...wins.values()].filter((entry) => entry.count === best).map((entry) => entry.name),
+    wins: best,
+  };
+}
+
+function createGameServer(overrides = {}) {
+  const config = { ...DEFAULTS, ...overrides };
+  const app = express();
+  app.disable('x-powered-by');
+  app.use(express.static(path.join(__dirname, 'public')));
+
+  const httpServer = http.createServer(app);
+  const io = new Server(httpServer, { maxHttpBufferSize: 10_000 });
+  const rooms = new Map();
+  // Aynı isimlerle tekrar oynayan grup aynı soruları görmesin diye mod + isimler başına hafıza.
+  const groupHistory = new Map();
+
+  const connectedPlayers = (room) => [...room.players.values()].filter((p) => p.connected);
+
+  function publicState(room) {
+    const state = {
+      code: room.code,
+      phase: room.phase,
+      mode: room.mode,
+      hostId: room.hostId,
+      minPlayers: config.minPlayers,
+      maxPlayers: config.maxPlayers,
+      round: room.round,
+      totalRounds: room.deck.length,
+      players: [...room.players.values()].map(({ id, name, connected }) => ({ id, name, connected })),
+    };
+
+    if (room.phase === 'lobby') {
+      // Soruyu kimin eklediği hiç saklanmaz, burada sadece metin ve silme kimliği var.
+      state.customQuestions = room.customQuestions;
+      state.minCustomQuestions = config.minCustomQuestions;
+      state.maxCustomQuestions = config.maxCustomQuestions;
+      state.maxQuestionLength = MAX_QUESTION_LENGTH;
+    }
+    if (room.phase === 'question') {
+      state.question = room.deck[room.round - 1];
+      state.duel = room.duel;
+      state.votedCount = room.votes.size;
+      state.remainingMs = Math.max(0, room.deadline - Date.now());
+      state.durationMs = config.questionSeconds * 1000;
+    }
+    if (room.phase === 'results') {
+      state.question = room.deck[room.round - 1];
+      state.duel = room.duel;
+      state.votedCount = room.lastVotedCount;
+      state.results = room.results;
+    }
+    if (room.phase === 'finished') {
+      // Ödüller en yüksek yüzdeden en düşüğe sıralanır.
+      state.awards = [...room.awards].sort((a, b) => b.percent - a.percent);
+      state.star = starOfTheGame(room.awards);
+    }
+    return state;
+  }
+
+  function broadcast(room) {
+    io.to(room.code).emit('state', publicState(room));
+  }
+
+  function generateCode() {
+    for (;;) {
+      let code = '';
+      for (let i = 0; i < CODE_LENGTH; i += 1) {
+        code += CODE_ALPHABET[crypto.randomInt(CODE_ALPHABET.length)];
+      }
+      if (!rooms.has(code)) return code;
+    }
+  }
+
+  function newPlayer(name) {
+    return {
+      id: crypto.randomUUID(),
+      token: crypto.randomBytes(24).toString('hex'),
+      name,
+      connected: false,
+      socketId: null,
+      removalTimer: null,
+    };
+  }
+
+  function deleteRoom(room) {
+    clearTimeout(room.questionTimer);
+    clearTimeout(room.emptyTimer);
+    for (const player of room.players.values()) clearTimeout(player.removalTimer);
+    rooms.delete(room.code);
+  }
+
+  function assignHostIfNeeded(room) {
+    const host = room.players.get(room.hostId);
+    if (host && host.connected) return;
+    const next = connectedPlayers(room)[0];
+    if (next) room.hostId = next.id;
+    else if (!host) room.hostId = room.players.keys().next().value ?? null;
+  }
+
+  function removePlayer(room, player) {
+    clearTimeout(player.removalTimer);
+    room.players.delete(player.id);
+    if (room.players.size === 0) {
+      deleteRoom(room);
+      return;
+    }
+
+    if (room.phase === 'question') {
+      // Çıkanın oyu ve çıkana verilen oylar silinir.
+      room.votes.delete(player.id);
+      for (const [voterId, targetId] of room.votes) {
+        if (targetId === player.id) room.votes.delete(voterId);
+      }
+      // Düellodaki biri çıkarsa yerine düelloda olmayan biri girer.
+      if (room.duel?.includes(player.id)) {
+        const substitute = connectedPlayers(room).find((p) => !room.duel.includes(p.id));
+        room.duel = room.duel.map((id) => (id === player.id ? substitute?.id : id)).filter(Boolean);
+      }
+    }
+
+    assignHostIfNeeded(room);
+    if (room.phase === 'question' && room.duel && room.duel.length < 2) {
+      endQuestion(room);
+      return;
+    }
+    broadcast(room);
+    endQuestionIfEveryoneVoted(room);
+  }
+
+  function resetToLobby(room) {
+    clearTimeout(room.questionTimer);
+    room.phase = 'lobby';
+    room.round = 0;
+    room.deck = [];
+    room.votes = new Map();
+    room.results = null;
+    room.duel = null;
+    room.awards = [];
+    for (const player of [...room.players.values()]) {
+      if (!player.connected) {
+        clearTimeout(player.removalTimer);
+        room.players.delete(player.id);
+      }
+    }
+    assignHostIfNeeded(room);
+    broadcast(room);
+  }
+
+  function bindSocket(socket, room, player) {
+    if (player.socketId && player.socketId !== socket.id) {
+      const previous = io.sockets.sockets.get(player.socketId);
+      if (previous) {
+        previous.leave(room.code);
+        previous.data.code = null;
+        previous.data.playerId = null;
+        previous.emit('replaced');
+      }
+    }
+    clearTimeout(player.removalTimer);
+    clearTimeout(room.emptyTimer);
+    player.socketId = socket.id;
+    player.connected = true;
+    socket.data.code = room.code;
+    socket.data.playerId = player.id;
+    socket.join(room.code);
+    assignHostIfNeeded(room);
+  }
+
+  function endQuestion(room) {
+    if (room.phase !== 'question') return;
+    clearTimeout(room.questionTimer);
+    const candidates = [...room.players.values()]
+      .filter((player) => !room.duel || room.duel.includes(player.id));
+    room.results = calculateResults(candidates, room.votes);
+    room.lastVotedCount = room.votes.size;
+    // Gizlilik: hesaplama biter bitmez kimin kime oy verdiği bilgisi silinir.
+    room.votes = new Map();
+    room.phase = 'results';
+
+    // Oyun sonu ödülleri için her sorunun kazananı (beraberlikte hepsi) saklanır.
+    const top = room.results[0]?.percent ?? 0;
+    if (top > 0) {
+      const winners = room.results.filter((row) => row.percent === top);
+      room.awards.push({
+        question: room.deck[room.round - 1],
+        winners: winners.map(({ id, name }) => ({ id, name })),
+        percent: top,
+      });
+    }
+    broadcast(room);
+  }
+
+  function pickDuel(room) {
+    // En az düelloya çıkmış oyuncular öne alınır, böylece herkes sırayla düelloya girer.
+    const pool = shuffled(connectedPlayers(room))
+      .sort((a, b) => (room.duelCounts.get(a.id) ?? 0) - (room.duelCounts.get(b.id) ?? 0));
+    const pair = pool.slice(0, 2).map((player) => player.id);
+    for (const id of pair) room.duelCounts.set(id, (room.duelCounts.get(id) ?? 0) + 1);
+    return pair;
+  }
+
+  function startQuestion(room) {
+    room.round += 1;
+    room.votes = new Map();
+    room.results = null;
+    room.duel = room.mode === 'duello' ? pickDuel(room) : null;
+    room.phase = 'question';
+    const durationMs = config.questionSeconds * 1000;
+    room.deadline = Date.now() + durationMs;
+    room.questionTimer = setTimeout(() => endQuestion(room), durationMs);
+    room.questionTimer.unref?.();
+    broadcast(room);
+  }
+
+  function endQuestionIfEveryoneVoted(room) {
+    if (room.phase !== 'question' || room.votes.size === 0) return;
+    if (connectedPlayers(room).every((player) => room.votes.has(player.id))) endQuestion(room);
+  }
+
+  function currentContext(socket) {
+    const room = rooms.get(socket.data.code);
+    const player = room?.players.get(socket.data.playerId);
+    return room && player ? { room, player } : null;
+  }
+
+  function hostContext(socket) {
+    const context = currentContext(socket);
+    return context && context.room.hostId === context.player.id ? context : null;
+  }
+
+  function sessionReply(room, player, extra = {}) {
+    return {
+      ok: true,
+      code: room.code,
+      token: player.token,
+      playerId: player.id,
+      hasVoted: room.votes.has(player.id),
+      myVote: null,
+      state: publicState(room),
+      ...extra,
+    };
+  }
+
+  io.on('connection', (socket) => {
+    socket.data.joinAttempts = 0;
+
+    const on = (event, handler) => {
+      socket.on(event, (payload, callback) => {
+        const reply = typeof callback === 'function' ? callback : () => {};
+        const data = payload && typeof payload === 'object' ? payload : {};
+        try {
+          handler(data, reply);
+        } catch (error) {
+          console.error(`"${event}" işlenirken hata oluştu:`, error);
+          reply({ ok: false, error: 'Bir şeyler ters gitti, tekrar dene.' });
+        }
+      });
+    };
+
+    on('createRoom', (data, reply) => {
+      if (socket.data.code) return reply({ ok: false, error: 'Zaten bir odadasın.' });
+      const name = cleanName(data.name);
+      if (!name) return reply({ ok: false, error: 'Önce adını yaz.' });
+
+      const player = newPlayer(name);
+      const room = {
+        code: generateCode(),
+        phase: 'lobby',
+        mode: 'normal',
+        customQuestions: [],
+        hostId: player.id,
+        players: new Map([[player.id, player]]),
+        deck: [],
+        round: 0,
+        votes: new Map(),
+        results: null,
+        lastVotedCount: 0,
+        deadline: 0,
+        duel: null,
+        duelCounts: new Map(),
+        awards: [],
+        seen: {},
+        questionTimer: null,
+        emptyTimer: null,
+      };
+      rooms.set(room.code, room);
+      bindSocket(socket, room, player);
+      return reply(sessionReply(room, player));
+    });
+
+    on('joinRoom', (data, reply) => {
+      if (socket.data.code) return reply({ ok: false, error: 'Zaten bir odadasın.' });
+      socket.data.joinAttempts += 1;
+      if (socket.data.joinAttempts > MAX_JOIN_ATTEMPTS_PER_SOCKET) {
+        return reply({ ok: false, error: 'Çok fazla deneme yaptın, sayfayı yenile.' });
+      }
+
+      const name = cleanName(data.name);
+      if (!name) return reply({ ok: false, error: 'Önce adını yaz.' });
+
+      const code = typeof data.code === 'string' ? data.code.trim().toUpperCase() : '';
+      const room = rooms.get(code);
+      if (!room) return reply({ ok: false, error: 'Bu kodla bir oda bulunamadı.' });
+
+      const existing = [...room.players.values()].find((p) => nameKey(p.name) === nameKey(name));
+      if (existing) {
+        if (existing.connected) return reply({ ok: false, error: 'Bu isim odada kullanılıyor.' });
+        // Düşen oyuncu aynı isimle geri dönüyor. Oyu gizli kalsın diye myVote gönderilmez.
+        existing.token = crypto.randomBytes(24).toString('hex');
+        bindSocket(socket, room, existing);
+        reply(sessionReply(room, existing));
+        return broadcast(room);
+      }
+
+      if (room.phase !== 'lobby') return reply({ ok: false, error: 'Bu odada oyun çoktan başladı.' });
+      if (room.players.size >= config.maxPlayers) return reply({ ok: false, error: 'Bu oda dolu.' });
+
+      const player = newPlayer(name);
+      room.players.set(player.id, player);
+      bindSocket(socket, room, player);
+      reply(sessionReply(room, player));
+      return broadcast(room);
+    });
+
+    on('resume', (data, reply) => {
+      if (socket.data.code) return reply({ ok: false, error: 'Zaten bir odadasın.' });
+      const room = rooms.get(data.code);
+      const player = room && typeof data.token === 'string'
+        ? [...room.players.values()].find((p) => p.token === data.token)
+        : null;
+      if (!player) return reply({ ok: false, error: 'Bu oda artık yok.' });
+
+      bindSocket(socket, room, player);
+      // Oy, yalnızca tokena sahip olan asıl cihaza geri gösterilir.
+      reply(sessionReply(room, player, { myVote: room.votes.get(player.id) ?? null }));
+      return broadcast(room);
+    });
+
+    on('leaveRoom', (_data, reply) => {
+      const context = currentContext(socket);
+      if (!context) return reply({ ok: true });
+      socket.leave(context.room.code);
+      socket.data.code = null;
+      socket.data.playerId = null;
+      removePlayer(context.room, context.player);
+      return reply({ ok: true });
+    });
+
+    on('startGame', (data, reply) => {
+      const context = hostContext(socket);
+      if (!context) return reply({ ok: false, error: 'Oyunu sadece oda kurucusu başlatabilir.' });
+      const { room } = context;
+      if (room.phase !== 'lobby') return reply({ ok: false, error: 'Oyun zaten başladı.' });
+      if (connectedPlayers(room).length < config.minPlayers) {
+        return reply({ ok: false, error: `Başlamak için en az ${config.minPlayers} kişi gerekiyor.` });
+      }
+      if (room.mode === 'ozel' && room.customQuestions.length < config.minCustomQuestions) {
+        return reply({ ok: false, error: `Başlamak için en az ${config.minCustomQuestions} soru ekleyin.` });
+      }
+      const bank = room.mode === 'ozel'
+        ? room.customQuestions.map((question) => question.text)
+        : config.questionSets[room.mode];
+
+      // Görülen sorular üç yerden birleşir: bu oda, aynı isimlerle oynayan grup
+      // ve kurucunun tarayıcısının hatırladıkları (sunucu yeniden başlasa da kalır).
+      const seen = new Set(room.seen[room.mode] ?? []);
+      const groupKey = room.mode === 'ozel' ? null : `${room.mode}|${connectedPlayers(room)
+        .map((player) => nameKey(player.name)).sort().join('|')}`;
+      for (const question of groupHistory.get(groupKey) ?? []) seen.add(question);
+      if (room.mode !== 'ozel' && Array.isArray(data.seen)) {
+        const known = new Set(bank);
+        for (const question of data.seen.slice(0, MAX_SEEN_FROM_CLIENT)) {
+          if (known.has(question)) seen.add(question);
+        }
+      }
+
+      room.deck = pickDeck(bank, seen, Math.min(config.roundsPerGame, bank.length));
+      room.seen[room.mode] = seen;
+      if (groupKey) {
+        groupHistory.delete(groupKey);
+        groupHistory.set(groupKey, seen);
+        if (groupHistory.size > MAX_GROUP_HISTORY) groupHistory.delete(groupHistory.keys().next().value);
+      }
+
+      room.round = 0;
+      room.awards = [];
+      room.duelCounts = new Map();
+      startQuestion(room);
+      return reply({ ok: true });
+    });
+
+    on('setMode', (data, reply) => {
+      const context = hostContext(socket);
+      if (!context || context.room.phase !== 'lobby') {
+        return reply({ ok: false, error: 'Modu sadece oda kurucusu seçebilir.' });
+      }
+      if (!MODES.includes(data.mode)) return reply({ ok: false, error: 'Geçersiz mod.' });
+      context.room.mode = data.mode;
+      broadcast(context.room);
+      return reply({ ok: true });
+    });
+
+    on('addQuestion', (data, reply) => {
+      const context = currentContext(socket);
+      if (!context || context.room.phase !== 'lobby' || context.room.mode !== 'ozel') {
+        return reply({ ok: false, error: 'Şu anda soru eklenemiyor.' });
+      }
+      const { room } = context;
+      const text = cleanText(data.text, MAX_QUESTION_LENGTH);
+      if (!text) return reply({ ok: false, error: 'Önce soruyu yaz.' });
+      if (room.customQuestions.length >= config.maxCustomQuestions) {
+        return reply({ ok: false, error: `En fazla ${config.maxCustomQuestions} soru eklenebilir.` });
+      }
+      if (room.customQuestions.some((question) => nameKey(question.text) === nameKey(text))) {
+        return reply({ ok: false, error: 'Bu soru zaten eklendi.' });
+      }
+      room.customQuestions.push({ id: crypto.randomUUID(), text });
+      broadcast(room);
+      return reply({ ok: true });
+    });
+
+    on('removeQuestion', (data, reply) => {
+      const context = hostContext(socket);
+      if (!context || context.room.phase !== 'lobby') {
+        return reply({ ok: false, error: 'Soruları sadece oda kurucusu silebilir.' });
+      }
+      const { room } = context;
+      room.customQuestions = room.customQuestions.filter((question) => question.id !== data.id);
+      broadcast(room);
+      return reply({ ok: true });
+    });
+
+    on('vote', (data, reply) => {
+      const context = currentContext(socket);
+      if (!context || context.room.phase !== 'question') {
+        return reply({ ok: false, error: 'Şu anda oy verilemiyor.' });
+      }
+      const { room, player } = context;
+      if (room.votes.has(player.id)) return reply({ ok: false, error: 'Bu soruda zaten oy verdin.' });
+      if (!room.players.has(data.targetId) || (room.duel && !room.duel.includes(data.targetId))) {
+        return reply({ ok: false, error: 'Geçersiz seçim.' });
+      }
+
+      room.votes.set(player.id, data.targetId);
+      reply({ ok: true });
+      broadcast(room);
+      return endQuestionIfEveryoneVoted(room);
+    });
+
+    on('nextQuestion', (_data, reply) => {
+      const context = hostContext(socket);
+      if (!context || context.room.phase !== 'results') {
+        return reply({ ok: false, error: 'Bunu sadece oda kurucusu yapabilir.' });
+      }
+      const { room } = context;
+      if (room.round < room.deck.length) {
+        startQuestion(room);
+      } else {
+        room.phase = 'finished';
+        broadcast(room);
+      }
+      return reply({ ok: true });
+    });
+
+    on('playAgain', (_data, reply) => {
+      const context = hostContext(socket);
+      if (!context || context.room.phase !== 'finished') {
+        return reply({ ok: false, error: 'Bunu sadece oda kurucusu yapabilir.' });
+      }
+      resetToLobby(context.room);
+      return reply({ ok: true });
+    });
+
+    // Kurucu oyunu istediği an bitirip herkesi bekleme odasına döndürebilir.
+    on('endGame', (_data, reply) => {
+      const context = hostContext(socket);
+      if (!context) return reply({ ok: false, error: 'Oyunu sadece oda kurucusu bitirebilir.' });
+      if (context.room.phase === 'lobby') return reply({ ok: false, error: 'Oyun zaten başlamadı.' });
+      resetToLobby(context.room);
+      return reply({ ok: true });
+    });
+
+    socket.on('disconnect', () => {
+      const context = currentContext(socket);
+      if (!context || context.player.socketId !== socket.id) return;
+      const { room, player } = context;
+
+      player.connected = false;
+      player.socketId = null;
+      assignHostIfNeeded(room);
+
+      if (room.phase === 'lobby') {
+        player.removalTimer = setTimeout(() => removePlayer(room, player), config.lobbyGraceMs);
+        player.removalTimer.unref?.();
+      }
+      if (connectedPlayers(room).length === 0) {
+        room.emptyTimer = setTimeout(() => deleteRoom(room), config.emptyRoomMs);
+        room.emptyTimer.unref?.();
+      }
+      broadcast(room);
+      endQuestionIfEveryoneVoted(room);
+    });
+  });
+
+  return { app, httpServer, io, rooms };
+}
+
+function localAddresses() {
+  return Object.values(os.networkInterfaces())
+    .flat()
+    .filter((address) => address && address.family === 'IPv4' && !address.internal)
+    .map((address) => address.address);
+}
+
+if (require.main === module) {
+  const port = Number(process.env.PORT) || 3000;
+  const { httpServer } = createGameServer();
+  httpServer.listen(port, () => {
+    console.log(`Oyun hazır: http://localhost:${port}`);
+    for (const address of localAddresses()) {
+      console.log(`Aynı Wi-Fi'daki telefonlar için: http://${address}:${port}`);
+    }
+  });
+}
+
+module.exports = { createGameServer, calculateResults, cleanName };

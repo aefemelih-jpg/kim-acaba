@@ -1,0 +1,19 @@
+{
+  "name": "oda-oyunu",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Arkadaş grupları için gerçek zamanlı, anonim oylamalı oda oyunu",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test server.test.js"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "socket.io": "^4.8.4"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.8.4"
+  }
+}

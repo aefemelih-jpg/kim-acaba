@@ -1,0 +1,480 @@
+(() => {
+  const SESSION_KEY = 'kim-acaba-oturum';
+  const $ = (id) => document.getElementById(id);
+  const screens = ['home', 'lobby', 'question', 'results', 'finished'];
+  const SEEN_KEY = 'kim-acaba-gorulen-sorular';
+  const SEEN_LIMIT = 40;
+  const MODE_LABELS = { normal: 'Normal', kaos: 'Kaos', ask: 'Aşk & Flört', duello: 'Düello', ozel: 'Özel' };
+  const AVATAR_COLORS = ['#f9d5cf', '#fbe3c4', '#d6ebdc', '#d5e5f3', '#e5dcf2', '#f6d9e5', '#e9e2d3', '#d9ece9'];
+  const AWARD_EMOJIS = ['🏆', '🥇', '🎖️', '🌟', '🔥', '💎', '🎯', '🚀', '🎉', '👀'];
+
+  function avatar(name, big = false) {
+    const element = document.createElement('span');
+    element.className = big ? 'avatar big' : 'avatar';
+    let hash = 0;
+    for (const char of name) hash = (hash * 31 + char.codePointAt(0)) >>> 0;
+    element.style.setProperty('--avatar', AVATAR_COLORS[hash % AVATAR_COLORS.length]);
+    element.textContent = Array.from(name)[0] ?? '?';
+    element.setAttribute('aria-hidden', 'true');
+    return element;
+  }
+
+  // Bu tarayıcıda görülen sorular hatırlanır; kurucu olunca sunucuya gönderilir
+  // ve aynı sorular tekrar tekrar gelmez.
+  function readSeen() {
+    try {
+      return JSON.parse(localStorage.getItem(SEEN_KEY)) ?? {};
+    } catch {
+      return {};
+    }
+  }
+
+  function rememberQuestion(mode, question) {
+    if (mode === 'ozel') return;
+    try {
+      const seen = readSeen();
+      const list = (seen[mode] ?? []).filter((item) => item !== question);
+      list.push(question);
+      seen[mode] = list.slice(-SEEN_LIMIT);
+      localStorage.setItem(SEEN_KEY, JSON.stringify(seen));
+    } catch {
+      // Depolama kapalıysa sadece sunucunun hafızası kullanılır.
+    }
+  }
+
+  const socket = io();
+  let session = readSession();
+  let state = null;
+  let myVote = null;
+  let hasVoted = false;
+  let votePending = false;
+  let lastRound = null;
+  let optionsKey = '';
+  let deadline = 0;
+  let toastTimer = null;
+
+  function readSession() {
+    try {
+      return JSON.parse(sessionStorage.getItem(SESSION_KEY));
+    } catch {
+      return null;
+    }
+  }
+
+  function saveSession(value) {
+    session = value;
+    try {
+      if (value) sessionStorage.setItem(SESSION_KEY, JSON.stringify(value));
+      else sessionStorage.removeItem(SESSION_KEY);
+    } catch {
+      // Tarayıcı depolamayı engellese de oyun bu sekmede çalışmaya devam eder.
+    }
+  }
+
+  function showToast(message) {
+    const toast = $('toast');
+    toast.textContent = message;
+    toast.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toast.hidden = true; }, 3500);
+  }
+
+  function showScreen(name) {
+    for (const screen of screens) $(`screen-${screen}`).hidden = screen !== name;
+  }
+
+  function isHost() {
+    return Boolean(state && session && state.hostId === session.playerId);
+  }
+
+  function resetToHome(message) {
+    saveSession(null);
+    state = null;
+    myVote = null;
+    hasVoted = false;
+    lastRound = null;
+    optionsKey = '';
+    showScreen('home');
+    if (message) showToast(message);
+  }
+
+  function applySession(reply) {
+    saveSession({ code: reply.code, token: reply.token, playerId: reply.playerId });
+    hasVoted = reply.hasVoted;
+    myVote = reply.myVote;
+    lastRound = reply.state.round;
+    render(reply.state);
+  }
+
+  function request(event, payload = {}) {
+    return new Promise((resolve) => {
+      socket.timeout(8000).emit(event, payload, (error, reply) => {
+        if (error) {
+          showToast('Sunucuya ulaşılamadı, tekrar dene.');
+          resolve({ ok: false });
+          return;
+        }
+        if (!reply.ok) showToast(reply.error);
+        resolve(reply);
+      });
+    });
+  }
+
+  function render(nextState) {
+    state = nextState;
+    if (state.round !== lastRound) {
+      lastRound = state.round;
+      myVote = null;
+      hasVoted = false;
+    }
+
+    if (state.phase === 'lobby') {
+      $('confirm').hidden = true;
+      renderLobby();
+    }
+    if (state.phase === 'question') renderQuestion();
+    if (state.phase === 'results') renderResults();
+    if (state.phase === 'finished') renderFinished();
+    for (const button of document.querySelectorAll('[data-exit]')) {
+      button.textContent = isHost() ? 'Oyunu bitir' : 'Oyundan çık';
+    }
+    showScreen(state.phase);
+  }
+
+  // Tarayıcının kendi onay kutusu yerine sayfaya uygun bir onay penceresi.
+  function confirmAction(title, text, okLabel) {
+    return new Promise((resolve) => {
+      $('confirm-title').textContent = title;
+      $('confirm-text').textContent = text;
+      $('confirm-ok').textContent = okLabel;
+      $('confirm').hidden = false;
+      const finish = (answer) => {
+        $('confirm').hidden = true;
+        $('confirm-ok').onclick = null;
+        $('confirm-cancel').onclick = null;
+        resolve(answer);
+      };
+      $('confirm-ok').onclick = () => finish(true);
+      $('confirm-cancel').onclick = () => finish(false);
+    });
+  }
+
+  async function leaveRoom() {
+    const reply = await request('leaveRoom');
+    if (reply.ok) resetToHome();
+  }
+
+  function renderLobby() {
+    $('lobby-code').textContent = state.code;
+    $('player-count').textContent = `${state.players.length}/${state.maxPlayers}`;
+
+    const list = $('player-list');
+    list.replaceChildren(...state.players.map((player) => {
+      const item = document.createElement('li');
+      item.classList.toggle('offline', !player.connected);
+
+      const meta = document.createElement('span');
+      meta.className = 'meta';
+      const name = document.createElement('span');
+      name.className = 'name';
+      name.textContent = player.id === session.playerId ? `${player.name} (sen)` : player.name;
+      meta.append(name);
+
+      if (player.id === state.hostId || !player.connected) {
+        const tag = document.createElement('span');
+        tag.className = `tag${player.connected ? ' host' : ''}`;
+        tag.textContent = player.connected ? '👑 Kurucu' : 'Bağlantı koptu';
+        meta.append(tag);
+      }
+      item.append(avatar(player.name), meta);
+      return item;
+    }));
+
+    const online = state.players.filter((player) => player.connected).length;
+    const missing = Math.max(0, state.minPlayers - online);
+    const start = $('start-button');
+    renderModes();
+
+    const missingQuestions = state.mode === 'ozel'
+      ? Math.max(0, state.minCustomQuestions - state.customQuestions.length)
+      : 0;
+    start.hidden = !isHost();
+    start.disabled = missing > 0 || missingQuestions > 0;
+
+    if (missing > 0) $('lobby-status').textContent = `Başlamak için ${missing} kişi daha gerekiyor.`;
+    else if (missingQuestions > 0) $('lobby-status').textContent = `Başlamak için ${missingQuestions} soru daha ekleyin.`;
+    else if (isHost()) $('lobby-status').textContent = 'Herkes hazırsa oyunu başlatabilirsin.';
+    else $('lobby-status').textContent = 'Oda kurucusunun başlatması bekleniyor.';
+  }
+
+  function renderModes() {
+    for (const button of $('mode-options').children) {
+      const selected = button.dataset.mode === state.mode;
+      button.classList.toggle('selected', selected);
+      button.setAttribute('aria-pressed', String(selected));
+      button.disabled = !isHost();
+    }
+    $('mode-hint').textContent = isHost() ? '' : 'Modu kurucu seçer';
+
+    $('custom-panel').hidden = state.mode !== 'ozel';
+    $('custom-count').textContent = `${state.customQuestions.length}/${state.maxCustomQuestions}`;
+    $('custom-list').replaceChildren(...state.customQuestions.map((question) => {
+      const item = document.createElement('li');
+      const text = document.createElement('span');
+      text.textContent = question.text;
+      item.append(text);
+
+      if (isHost()) {
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'delete-question';
+        remove.dataset.id = question.id;
+        remove.textContent = 'Sil';
+        remove.setAttribute('aria-label', `Soruyu sil: ${question.text}`);
+        item.append(remove);
+      }
+      return item;
+    }));
+  }
+
+  function renderQuestion() {
+    $('question-round').textContent = `${MODE_LABELS[state.mode]} · Soru ${state.round}/${state.totalRounds}`;
+    $('question-text').textContent = state.question;
+    deadline = performance.now() + state.remainingMs;
+    rememberQuestion(state.mode, state.question);
+
+    const candidates = state.duel
+      ? state.duel.map((id) => state.players.find((player) => player.id === id)).filter(Boolean)
+      : state.players;
+    const key = `${state.round}:${candidates.map((player) => `${player.id}=${player.name}`).join(',')}`;
+    if (key !== optionsKey) {
+      optionsKey = key;
+      const container = $('vote-options');
+      container.classList.toggle('duel', Boolean(state.duel));
+      const buttons = candidates.map((player) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'option';
+        button.dataset.id = player.id;
+        const label = document.createElement('span');
+        label.textContent = player.name;
+        button.append(avatar(player.name, Boolean(state.duel)), label);
+        return button;
+      });
+      if (state.duel && buttons.length === 2) {
+        const vs = document.createElement('span');
+        vs.className = 'vs';
+        vs.textContent = 'VS';
+        container.replaceChildren(buttons[0], vs, buttons[1]);
+      } else {
+        container.replaceChildren(...buttons);
+      }
+    }
+    updateOptions();
+
+    const online = state.players.filter((player) => player.connected).length;
+    const count = `${state.votedCount}/${online} kişi oy verdi`;
+    $('vote-status').textContent = hasVoted ? `Seçimin gizlice kaydedildi. ${count}` : count;
+    updateTimer();
+  }
+
+  function updateOptions() {
+    for (const button of $('vote-options').querySelectorAll('.option')) {
+      button.disabled = hasVoted || votePending;
+      button.classList.toggle('selected', button.dataset.id === myVote);
+    }
+  }
+
+  function updateTimer() {
+    if (!state || state.phase !== 'question') return;
+    const remaining = Math.max(0, deadline - performance.now());
+    const urgent = remaining <= 5000;
+    const timerText = $('question-timer');
+    const timerBar = $('timer-bar');
+    timerText.textContent = `${Math.ceil(remaining / 1000)} sn`;
+    timerText.classList.toggle('urgent', urgent);
+    timerBar.classList.toggle('urgent', urgent);
+    timerBar.style.transform = `scaleX(${remaining / state.durationMs})`;
+  }
+
+  function renderResults() {
+    $('results-round').textContent = `${MODE_LABELS[state.mode]} · Soru ${state.round}/${state.totalRounds}`;
+    $('results-question').textContent = state.question;
+
+    const topPercent = state.results.reduce((max, row) => Math.max(max, row.percent), 0);
+    $('results-list').replaceChildren(...state.results.map((row) => {
+      const item = document.createElement('li');
+      const isTop = topPercent > 0 && row.percent === topPercent;
+      item.classList.toggle('top', isTop);
+
+      const fill = document.createElement('span');
+      fill.className = 'fill';
+      fill.style.setProperty('--percent', `${row.percent}%`);
+
+      const label = document.createElement('span');
+      label.className = 'label';
+      label.textContent = isTop ? `${row.name} 👑` : row.name;
+
+      const value = document.createElement('span');
+      value.className = 'value';
+      value.textContent = `%${row.percent}`;
+
+      item.append(fill, avatar(row.name), label, value);
+      return item;
+    }));
+
+    $('results-summary').textContent = state.votedCount === 0
+      ? 'Bu soruda kimse oy vermedi.'
+      : `${state.votedCount} kişi oy verdi. Kimin kimi seçtiği gizli.`;
+
+    const next = $('next-button');
+    next.hidden = !isHost();
+    next.textContent = state.round < state.totalRounds ? 'Sonraki soru' : 'Ödül törenine geç 🏆';
+    $('results-wait').hidden = isHost();
+  }
+
+  function renderFinished() {
+    const awards = state.awards ?? [];
+    const star = state.star;
+    $('star-card').hidden = !star;
+    if (star) {
+      $('star-name').textContent = star.names.join(' & ');
+      $('star-detail').textContent = `${star.wins} soruda zirvede`;
+    }
+
+    $('awards-empty').hidden = awards.length > 0;
+    $('award-list').replaceChildren(...awards.map((award, index) => {
+      const item = document.createElement('li');
+      item.style.animationDelay = `${index * 70}ms`;
+
+      const emoji = document.createElement('span');
+      emoji.className = 'award-emoji';
+      emoji.textContent = AWARD_EMOJIS[index % AWARD_EMOJIS.length];
+
+      const body = document.createElement('span');
+      body.className = 'award-body';
+      const question = document.createElement('span');
+      question.className = 'award-question';
+      question.textContent = award.question;
+      const name = document.createElement('span');
+      name.className = 'award-name';
+      name.textContent = award.winners.map((winner) => winner.name).join(' & ');
+      body.append(question, name);
+
+      const percent = document.createElement('span');
+      percent.className = 'award-percent';
+      percent.textContent = `%${award.percent}`;
+
+      item.append(emoji, body, percent);
+      return item;
+    }));
+
+    $('again-button').hidden = !isHost();
+    $('finished-wait').hidden = isHost();
+  }
+
+  $('create-button').addEventListener('click', async () => {
+    const reply = await request('createRoom', { name: $('name-input').value });
+    if (reply.ok) applySession(reply);
+  });
+
+  $('join-button').addEventListener('click', async () => {
+    const reply = await request('joinRoom', { name: $('name-input').value, code: $('code-input').value });
+    if (reply.ok) applySession(reply);
+  });
+
+  // Oda koduna sadece rakam yazılabilir.
+  $('code-input').addEventListener('input', (event) => {
+    event.target.value = event.target.value.replace(/\D/g, '').slice(0, 4);
+  });
+
+  $('code-input').addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') $('join-button').click();
+  });
+
+  $('mode-options').addEventListener('click', (event) => {
+    const button = event.target.closest('.mode-option');
+    if (button && isHost()) request('setMode', { mode: button.dataset.mode });
+  });
+
+  $('question-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const input = $('question-input');
+    const reply = await request('addQuestion', { text: input.value });
+    if (reply.ok) input.value = '';
+  });
+
+  $('custom-list').addEventListener('click', (event) => {
+    const button = event.target.closest('.delete-question');
+    if (button) request('removeQuestion', { id: button.dataset.id });
+  });
+
+  $('start-button').addEventListener('click', () => {
+    request('startGame', { seen: readSeen()[state.mode] ?? [] });
+  });
+
+  $('copy-button').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(state.code);
+      showToast('Oda kodu kopyalandı.');
+    } catch {
+      showToast(`Oda kodu: ${state.code}`);
+    }
+  });
+  $('next-button').addEventListener('click', () => request('nextQuestion'));
+  $('again-button').addEventListener('click', () => request('playAgain'));
+
+  $('leave-button').addEventListener('click', leaveRoom);
+  $('finished-leave').addEventListener('click', leaveRoom);
+
+  for (const button of document.querySelectorAll('[data-exit]')) {
+    button.addEventListener('click', async () => {
+      if (isHost()) {
+        const ok = await confirmAction('Oyun bitirilsin mi?', 'Herkes bekleme odasına döner. Mod değiştirip yeni oyun başlatabilirsin.', 'Oyunu bitir');
+        if (ok) request('endGame');
+      } else {
+        const ok = await confirmAction('Oyundan çıkılsın mı?', 'Odadan ayrılırsın, diğerleri oynamaya devam eder.', 'Çık');
+        if (ok) leaveRoom();
+      }
+    });
+  }
+
+  $('vote-options').addEventListener('click', async (event) => {
+    const button = event.target.closest('.option');
+    if (!button || hasVoted || votePending) return;
+
+    const round = state.round;
+    votePending = true;
+    updateOptions();
+    const reply = await request('vote', { targetId: button.dataset.id });
+    votePending = false;
+
+    if (reply.ok && state.round === round) {
+      myVote = button.dataset.id;
+      hasVoted = true;
+    }
+    if (state.phase === 'question') renderQuestion();
+  });
+
+  socket.on('state', (nextState) => {
+    if (session && nextState.code === session.code) render(nextState);
+  });
+
+  socket.on('replaced', () => resetToHome('Bu oyuncu başka bir sekmede açıldı.'));
+
+  socket.on('connect', async () => {
+    $('connection-banner').hidden = true;
+    if (!session) return;
+    const reply = await new Promise((resolve) => {
+      socket.timeout(8000).emit('resume', { code: session.code, token: session.token }, (error, response) => {
+        resolve(error ? null : response);
+      });
+    });
+    if (reply?.ok) applySession(reply);
+    else if (reply) resetToHome(reply.error);
+  });
+
+  socket.on('disconnect', () => { $('connection-banner').hidden = false; });
+
+  setInterval(updateTimer, 100);
+})();

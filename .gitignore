@@ -1,0 +1,5 @@
+node_modules/
+yedek-eski-tasarim/
+*.log
+.env
+
