@@ -1,4 +1,5 @@
 const crypto = require('node:crypto');
+const fs = require('node:fs');
 const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
@@ -26,7 +27,41 @@ const DEFAULTS = {
   lobbyGraceMs: 60_000,
   emptyRoomMs: 5 * 60_000,
   questionSets: QUESTIONS,
+  // Güvenlik sınırları (aynı internet adresinden, 10 dakikada):
+  failedJoinLimit: 15, // yanlış kodla katılma denemesi (kod tahminini engeller)
+  createRoomLimit: 10, // oda açma (oda spamını engeller)
+  limitWindowMs: 10 * 60_000,
 };
+
+// Basit sayaç: bir anahtar (internet adresi) belli sürede en fazla "limit" kez izin alır.
+function createLimiter(limit, windowMs) {
+  const hits = new Map();
+  const timer = setInterval(() => {
+    const now = Date.now();
+    for (const [key, entry] of hits) if (entry.resetAt <= now) hits.delete(key);
+  }, 60_000);
+  timer.unref?.();
+  return {
+    blocked(key) {
+      const entry = hits.get(key);
+      return Boolean(entry && entry.resetAt > Date.now() && entry.count >= limit);
+    },
+    hit(key) {
+      const now = Date.now();
+      const entry = hits.get(key);
+      if (!entry || entry.resetAt <= now) hits.set(key, { count: 1, resetAt: now + windowMs });
+      else entry.count += 1;
+    },
+  };
+}
+
+// Render, ziyaretçinin gerçek adresini X-Forwarded-For başlığının sonuna ekler.
+// (İleride önüne Cloudflare konursa burası cf-connecting-ip okuyacak şekilde değişmeli.)
+function clientIp(socket) {
+  const forwarded = socket.handshake.headers['x-forwarded-for'];
+  if (typeof forwarded === 'string' && forwarded.trim()) return forwarded.split(',').at(-1).trim();
+  return socket.handshake.address;
+}
 
 function cleanText(value, maxLength) {
   if (typeof value !== 'string') return '';
@@ -115,13 +150,24 @@ function createGameServer(overrides = {}) {
   const config = { ...DEFAULTS, ...overrides };
   const app = express();
   app.disable('x-powered-by');
-  app.use(express.static(path.join(__dirname, 'public')));
+  app.set('trust proxy', true);
+
+  // Ana sayfadaki __SITE_URL__ yerine sitenin gerçek adresi yazılır; WhatsApp gibi
+  // uygulamalar link önizlemesindeki resmi tam adresle ister.
+  const indexTemplate = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
+  app.get(['/', '/index.html'], (req, res) => {
+    const host = /^[a-z0-9.:-]+$/i.test(req.get('host') ?? '') ? req.get('host') : 'localhost';
+    res.type('html').send(indexTemplate.replaceAll('__SITE_URL__', `${req.protocol}://${host}`));
+  });
+  app.use(express.static(path.join(__dirname, 'public'), { index: false }));
 
   const httpServer = http.createServer(app);
   const io = new Server(httpServer, { maxHttpBufferSize: 10_000 });
   const rooms = new Map();
   // Aynı isimlerle tekrar oynayan grup aynı soruları görmesin diye mod + isimler başına hafıza.
   const groupHistory = new Map();
+  const failedJoins = createLimiter(config.failedJoinLimit, config.limitWindowMs);
+  const roomCreations = createLimiter(config.createRoomLimit, config.limitWindowMs);
 
   const connectedPlayers = (room) => [...room.players.values()].filter((p) => p.connected);
 
@@ -130,6 +176,7 @@ function createGameServer(overrides = {}) {
       code: room.code,
       phase: room.phase,
       mode: room.mode,
+      locked: room.locked,
       hostId: room.hostId,
       minPlayers: config.minPlayers,
       maxPlayers: config.maxPlayers,
@@ -352,6 +399,7 @@ function createGameServer(overrides = {}) {
 
   io.on('connection', (socket) => {
     socket.data.joinAttempts = 0;
+    socket.data.ip = clientIp(socket);
 
     const on = (event, handler) => {
       socket.on(event, (payload, callback) => {
@@ -370,12 +418,18 @@ function createGameServer(overrides = {}) {
       if (socket.data.code) return reply({ ok: false, error: 'Zaten bir odadasın.' });
       const name = cleanName(data.name);
       if (!name) return reply({ ok: false, error: 'Önce adını yaz.' });
+      if (roomCreations.blocked(socket.data.ip)) {
+        return reply({ ok: false, error: 'Kısa sürede çok fazla oda açtın. Biraz bekleyip tekrar dene.' });
+      }
+      roomCreations.hit(socket.data.ip);
 
       const player = newPlayer(name);
       const room = {
         code: generateCode(),
         phase: 'lobby',
         mode: 'normal',
+        locked: false,
+        banned: new Set(),
         customQuestions: [],
         hostId: player.id,
         players: new Map([[player.id, player]]),
@@ -407,9 +461,18 @@ function createGameServer(overrides = {}) {
       const name = cleanName(data.name);
       if (!name) return reply({ ok: false, error: 'Önce adını yaz.' });
 
-      const code = typeof data.code === 'string' ? data.code.trim().toUpperCase() : '';
+      if (failedJoins.blocked(socket.data.ip)) {
+        return reply({ ok: false, error: 'Çok fazla yanlış kod denendi. Birkaç dakika sonra tekrar dene.' });
+      }
+      const code = typeof data.code === 'string' ? data.code.trim() : '';
       const room = rooms.get(code);
-      if (!room) return reply({ ok: false, error: 'Bu kodla bir oda bulunamadı.' });
+      if (!room) {
+        failedJoins.hit(socket.data.ip);
+        return reply({ ok: false, error: 'Bu kodla bir oda bulunamadı.' });
+      }
+      if (room.banned.has(nameKey(name))) {
+        return reply({ ok: false, error: 'Oda kurucusu seni bu odadan çıkardı.' });
+      }
 
       const existing = [...room.players.values()].find((p) => nameKey(p.name) === nameKey(name));
       if (existing) {
@@ -422,6 +485,7 @@ function createGameServer(overrides = {}) {
       }
 
       if (room.phase !== 'lobby') return reply({ ok: false, error: 'Bu odada oyun çoktan başladı.' });
+      if (room.locked) return reply({ ok: false, error: 'Bu oda kilitli, yeni oyuncu alınmıyor.' });
       if (room.players.size >= config.maxPlayers) return reply({ ok: false, error: 'Bu oda dolu.' });
 
       const player = newPlayer(name);
@@ -452,6 +516,36 @@ function createGameServer(overrides = {}) {
       socket.data.code = null;
       socket.data.playerId = null;
       removePlayer(context.room, context.player);
+      return reply({ ok: true });
+    });
+
+    // Kurucu, bekleme odasında birini odadan atabilir; atılan aynı isimle geri giremez.
+    on('kickPlayer', (data, reply) => {
+      const context = hostContext(socket);
+      if (!context || context.room.phase !== 'lobby') {
+        return reply({ ok: false, error: 'Oyuncuları sadece oda kurucusu bekleme odasında çıkarabilir.' });
+      }
+      const { room, player: host } = context;
+      const target = room.players.get(data.playerId);
+      if (!target || target.id === host.id) return reply({ ok: false, error: 'Geçersiz oyuncu.' });
+
+      room.banned.add(nameKey(target.name));
+      const targetSocket = target.socketId ? io.sockets.sockets.get(target.socketId) : null;
+      if (targetSocket) {
+        targetSocket.leave(room.code);
+        targetSocket.data.code = null;
+        targetSocket.data.playerId = null;
+        targetSocket.emit('kicked');
+      }
+      removePlayer(room, target);
+      return reply({ ok: true });
+    });
+
+    on('setLocked', (data, reply) => {
+      const context = hostContext(socket);
+      if (!context) return reply({ ok: false, error: 'Odayı sadece oda kurucusu kilitleyebilir.' });
+      context.room.locked = Boolean(data.locked);
+      broadcast(context.room);
       return reply({ ok: true });
     });
 

@@ -11,6 +11,8 @@ before(async () => {
   game = createGameServer({
     questionSeconds: 1,
     roundsPerGame: 2,
+    failedJoinLimit: 1000,
+    createRoomLimit: 1000,
     questionSets: {
       normal: ['Soru A', 'Soru B', 'Soru C'],
       kaos: ['Kaos A', 'Kaos B', 'Kaos C'],
@@ -364,9 +366,75 @@ test('ödüller yüzdeye göre çoktan aza sıralanır', async () => {
   assert.deepEqual(awards.map((award) => award.percent), [100, 25]);
 });
 
+test('kurucu oyuncuyu atar, atılan aynı isimle geri giremez', async () => {
+  const { sockets, replies, code } = await fullRoom(['Vedat', 'Yeliz', 'Zafer', 'Ahu']);
+  const target = replies[3].playerId;
+  assert.equal((await send(sockets[1], 'kickPlayer', { playerId: target })).ok, false, 'sadece kurucu atabilir');
+  assert.equal((await send(sockets[0], 'kickPlayer', { playerId: replies[0].playerId })).ok, false, 'kendini atamaz');
+
+  const kicked = new Promise((resolve) => sockets[3].once('kicked', resolve));
+  const shrunk = waitForState(sockets[1], (state) => state.players.length === 3);
+  assert.equal((await send(sockets[0], 'kickPlayer', { playerId: target })).ok, true);
+  await kicked;
+  await shrunk;
+
+  const again = await client();
+  assert.equal((await send(again, 'joinRoom', { code, name: 'AHU' })).ok, false);
+  assert.equal((await send(again, 'joinRoom', { code, name: 'Başka Biri' })).ok, true);
+});
+
+test('kilitli odaya yeni kimse giremez, kilit açılınca girilir', async () => {
+  const { sockets, code } = await fullRoom(['Bora', 'Cem']);
+  assert.equal((await send(sockets[1], 'setLocked', { locked: true })).ok, false);
+  const locked = waitForState(sockets[1], (state) => state.locked === true);
+  await send(sockets[0], 'setLocked', { locked: true });
+  await locked;
+
+  const outsider = await client();
+  assert.equal((await send(outsider, 'joinRoom', { code, name: 'Dışarıdan' })).ok, false);
+  await send(sockets[0], 'setLocked', { locked: false });
+  assert.equal((await send(outsider, 'joinRoom', { code, name: 'Dışarıdan' })).ok, true);
+});
+
+test('aynı adresten çok fazla yanlış kod ve oda açma engellenir', async () => {
+  const strict = createGameServer({ failedJoinLimit: 3, createRoomLimit: 2 });
+  await new Promise((resolve) => strict.httpServer.listen(0, resolve));
+  const strictUrl = `http://localhost:${strict.httpServer.address().port}`;
+  const connectStrict = () => new Promise((resolve) => {
+    const socket = connect(strictUrl, { transports: ['websocket'], reconnection: false, forceNew: true });
+    openSockets.push(socket);
+    socket.once('connect', () => resolve(socket));
+  });
+  try {
+    const guesser = await connectStrict();
+    for (const code of ['0001', '0002', '0003']) {
+      assert.equal((await send(guesser, 'joinRoom', { code, name: 'Tahminci' })).ok, false);
+    }
+    // Yeni bağlantı açsa bile aynı adresten engellenir; doğru kodu bilse de.
+    const host = await connectStrict();
+    const created = await send(host, 'createRoom', { name: 'Kurucu' });
+    const second = await connectStrict();
+    const blocked = await send(second, 'joinRoom', { code: created.code, name: 'Tahminci' });
+    assert.equal(blocked.ok, false);
+    assert.match(blocked.error, /Çok fazla yanlış kod/);
+
+    const spammer = await connectStrict();
+    assert.equal((await send(spammer, 'createRoom', { name: 'Spam' })).ok, true);
+    const third = await connectStrict();
+    const tooMany = await send(third, 'createRoom', { name: 'Spam' });
+    assert.equal(tooMany.ok, false, '10 dakikada en fazla 2 oda (testte)');
+  } finally {
+    await strict.io.close();
+  }
+});
+
 test('ana sayfa ve istemci kütüphanesi sunulur', async () => {
   const page = await fetch(url);
   assert.equal(page.status, 200);
-  assert.match(await page.text(), /Kim Acaba/);
+  const html = await page.text();
+  assert.match(html, /Kim Acaba/);
+  assert.ok(html.includes(`content="${url}/onizleme.png"`), 'önizleme resmi tam adresle verilmeli');
+  assert.ok(!html.includes('__SITE_URL__'));
+  assert.equal((await fetch(`${url}/onizleme.png`)).status, 200);
   assert.equal((await fetch(`${url}/socket.io/socket.io.js`)).status, 200);
 });

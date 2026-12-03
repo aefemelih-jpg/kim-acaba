@@ -4,8 +4,20 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f7f4fc">
-  <meta name="description" content="Kim Acaba? Arkadaşlarınla oda kodu ile oynanan anonim oylama oyunu.">
+  <meta name="description" content="Arkadaşlarınla oyna, gruptaki gerçekleri öğren. Kim kime oy verdi? O sır bizde.">
   <title>Kim Acaba?</title>
+  <!-- WhatsApp, Instagram vb. link önizlemesi -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Kim Acaba?">
+  <meta property="og:title" content="Kim Acaba? 🤔 Arkadaşlarınla oyna">
+  <meta property="og:description" content="Grubun en uykucusu kim? Herkes gizlice oy veriyor, sonuçlar yüzde yüzde ekrana geliyor. Kim kime oy verdi? O sır bizde.">
+  <meta property="og:url" content="__SITE_URL__/">
+  <meta property="og:image" content="__SITE_URL__/onizleme.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Kim Acaba? oyunu">
+  <meta property="og:locale" content="tr_TR">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='10' fill='%237556d9'/%3E%3Ctext x='16' y='23.5' font-family='Arial' font-size='21' font-weight='900' text-anchor='middle' fill='white'%3E%3F%3C/text%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -30,6 +42,7 @@
       </header>
 
       <div class="card stack">
+        <p id="invite-banner" class="invite-banner" hidden></p>
         <div class="segmented" role="tablist" aria-label="Ne yapmak istiyorsun?">
           <button id="tab-join" class="segment selected" type="button" role="tab" aria-selected="true" data-tab="join">🚪 Odaya katıl</button>
           <button id="tab-create" class="segment" type="button" role="tab" aria-selected="false" data-tab="create">✨ Oda kur</button>
@@ -70,7 +83,11 @@
       <div class="card code-card">
         <p class="eyebrow">Oda kodu</p>
         <p id="lobby-code" class="room-code"></p>
-        <button id="copy-button" class="chip-button" type="button">Kodu kopyala</button>
+        <div class="invite-actions">
+          <button id="invite-button" class="button primary small" type="button">📲 Arkadaşlarını davet et</button>
+          <button id="copy-button" class="chip-button" type="button">🔗 Linki kopyala</button>
+        </div>
+        <p class="hint">Davet linkine tıklayan, oda kodu yazılı hâlde gelir.</p>
       </div>
 
       <div class="card">
@@ -79,6 +96,10 @@
           <span id="player-count" class="pill"></span>
         </div>
         <ul id="player-list" class="player-list"></ul>
+        <div id="lock-row" class="lock-row">
+          <span id="lock-text" class="muted-small"></span>
+          <button id="lock-button" class="chip-button" type="button" hidden></button>
+        </div>
       </div>
 
       <div class="card">

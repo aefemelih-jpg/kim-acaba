@@ -100,6 +100,9 @@
 
   function applySession(reply) {
     saveSession({ code: reply.code, token: reply.token, playerId: reply.playerId });
+    // Odaya girildikten sonra adres çubuğundaki ?kod=... temizlenir.
+    if (location.search) history.replaceState(null, '', location.pathname);
+    $('invite-banner').hidden = true;
     hasVoted = reply.hasVoted;
     myVote = reply.myVote;
     lastRound = reply.state.round;
@@ -187,8 +190,26 @@
         meta.append(tag);
       }
       item.append(avatar(player.name), meta);
+
+      if (isHost() && player.id !== session.playerId) {
+        const kick = document.createElement('button');
+        kick.type = 'button';
+        kick.className = 'kick-button';
+        kick.dataset.id = player.id;
+        kick.dataset.name = player.name;
+        kick.textContent = '✕';
+        kick.title = `${player.name} odadan çıkar`;
+        kick.setAttribute('aria-label', `${player.name} odadan çıkar`);
+        item.append(kick);
+      }
       return item;
     }));
+
+    $('lock-button').hidden = !isHost();
+    $('lock-button').textContent = state.locked ? '🔓 Kilidi aç' : '🔒 Odayı kilitle';
+    $('lock-text').textContent = state.locked
+      ? '🔒 Oda kilitli, yeni kimse giremez.'
+      : (isHost() ? 'Herkes geldiyse odayı kilitleyebilirsin.' : '');
 
     const online = state.players.filter((player) => player.connected).length;
     const missing = Math.max(0, state.minPlayers - online);
@@ -449,6 +470,17 @@
     if (reply.ok) applySession(reply);
   });
 
+  // Davet linkiyle gelindiyse (?kod=1234) kod kutusu dolu gelir.
+  const invitedCode = new URLSearchParams(location.search).get('kod');
+  if (/^\d{4}$/.test(invitedCode ?? '') && !session) {
+    selectTab('join');
+    $('code-input').value = invitedCode;
+    $('invite-banner').textContent = `📩 ${invitedCode} numaralı odaya davet edildin! Adını yazıp katıl.`;
+    $('invite-banner').hidden = false;
+    const nameInput = $('join-name-input');
+    (nameInput.value.trim() ? $('join-button') : nameInput).focus();
+  }
+
   // Oda koduna sadece rakam yazılabilir; 4 hane bitince isim kutusuna geçilir.
   $('code-input').addEventListener('input', (event) => {
     event.target.value = event.target.value.replace(/\D/g, '').slice(0, 4);
@@ -477,13 +509,43 @@
     request('startGame', { seen: readSeen()[state.mode] ?? [] });
   });
 
+  // --- Davet ---
+  const inviteLink = () => `${location.origin}/?kod=${state.code}`;
+  const inviteText = () => `Kim Acaba? oynuyoruz! 🤔 Oda kodu: ${state.code}. Bu linke tıklayıp katıl:`;
+
+  $('invite-button').addEventListener('click', async () => {
+    // Telefonda paylaşım menüsü açılır (WhatsApp, Instagram...). Desteklenmezse WhatsApp açılır.
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: 'Kim Acaba?', text: inviteText(), url: inviteLink() });
+        return;
+      } catch (error) {
+        if (error?.name === 'AbortError') return;
+      }
+    }
+    window.open(`https://wa.me/?text=${encodeURIComponent(`${inviteText()} ${inviteLink()}`)}`, '_blank', 'noopener');
+  });
+
   $('copy-button').addEventListener('click', async () => {
     try {
-      await navigator.clipboard.writeText(state.code);
-      showToast('Oda kodu kopyalandı.');
+      await navigator.clipboard.writeText(inviteLink());
+      showToast('Davet linki kopyalandı.');
     } catch {
-      showToast(`Oda kodu: ${state.code}`);
+      showToast(`Davet linki: ${inviteLink()}`);
     }
+  });
+
+  $('lock-button').addEventListener('click', () => request('setLocked', { locked: !state.locked }));
+
+  $('player-list').addEventListener('click', async (event) => {
+    const button = event.target.closest('.kick-button');
+    if (!button) return;
+    const ok = await confirmAction(
+      `${button.dataset.name} odadan çıkarılsın mı?`,
+      'Bu isimle bu odaya tekrar giremez.',
+      'Çıkar',
+    );
+    if (ok) request('kickPlayer', { playerId: button.dataset.id });
   });
   $('next-button').addEventListener('click', () => request('nextQuestion'));
   $('again-button').addEventListener('click', () => request('playAgain'));
@@ -525,6 +587,7 @@
   });
 
   socket.on('replaced', () => resetToHome('Bu oyuncu başka bir sekmede açıldı.'));
+  socket.on('kicked', () => resetToHome('Oda kurucusu seni odadan çıkardı.'));
 
   socket.on('connect', async () => {
     $('connection-banner').hidden = true;

@@ -244,6 +244,41 @@ input.invalid:focus { box-shadow: 0 0 0 4px #fde2e2; }
 }
 .chip-button:hover { border-color: var(--accent-mid); }
 
+/* Davet */
+.invite-actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; margin: 8px 0 4px; }
+.button.small { width: auto; min-height: 44px; padding: 8px 18px; font-size: 0.95rem; }
+.invite-actions .chip-button { margin-top: 0; min-height: 44px; }
+.invite-banner {
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+  font-weight: 700;
+  font-size: 0.92rem;
+  text-align: center;
+}
+
+/* Kilit ve oyuncu çıkarma */
+.lock-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; }
+.lock-row:has(#lock-text:empty):has(#lock-button[hidden]) { display: none; }
+.kick-button {
+  flex: none;
+  margin-left: auto;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+.kick-button:hover { background: #fde2e2; color: #d14343; }
+
 .hint { color: var(--muted); font-size: 0.9rem; }
 .centered { text-align: center; }
 .muted-small { color: var(--muted); font-size: 0.82rem; }
