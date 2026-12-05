@@ -4,7 +4,10 @@
   const screens = ['home', 'lobby', 'question', 'results', 'finished'];
   const SEEN_KEY = 'kim-acaba-gorulen-sorular';
   const SEEN_LIMIT = 400; // Bir moddaki bütün soruları hatırlayacak kadar.
-  const MODE_LABELS = { normal: 'Normal', kaos: 'Kaos', ask: 'Aşk & Flört', duello: 'Düello', cift: 'Sevgililer', ozel: 'Özel' };
+  const MODE_LABELS = { normal: 'Normal', kaos: 'Kaos', ask: 'Aşk & Flört', duello: 'Düello', cift: 'Sevgililer', dostluk: 'Dostluk', benhic: 'Ben Hiç', bumu: 'Bu mu O mu', ozel: 'Özel' };
+  // İki kişilik modlarda ikilinin arasında duran simge.
+  const PAIR_ICONS = { cift: '💞', dostluk: '🤝' };
+  const isChoiceMode = (mode) => mode === 'benhic' || mode === 'bumu';
   const AWARD_EMOJIS = ['🏆', '🥇', '🎖️', '🌟', '🔥', '💎', '🎯', '🚀', '🎉', '👀'];
 
   // Oyuncunun seçtiği karakter çizilir; seçmemişse isminden sabit bir karakter üretilir.
@@ -236,7 +239,7 @@
     start.hidden = !isHost();
     start.disabled = missing > 0 || extra > 0 || missingQuestions > 0;
 
-    if (extra > 0) $('lobby-status').textContent = `Sevgililer modu 2 kişiyle oynanır. Odada ${online} kişi var.`;
+    if (extra > 0) $('lobby-status').textContent = `${MODE_LABELS[state.mode]} modu 2 kişiyle oynanır. Odada ${online} kişi var.`;
     else if (missing > 0) $('lobby-status').textContent = `Başlamak için ${missing} kişi daha gerekiyor.`;
     else if (missingQuestions > 0) $('lobby-status').textContent = `Başlamak için ${missingQuestions} soru daha ekleyin.`;
     else if (isHost()) $('lobby-status').textContent = 'Herkes hazırsa oyunu başlatabilirsin.';
@@ -282,9 +285,41 @@
 
   function renderQuestion() {
     $('question-round').textContent = `${MODE_LABELS[state.mode]} · Soru ${state.round}/${state.totalRounds}`;
-    $('question-text').textContent = state.question;
+    $('question-text').textContent = isChoiceMode(state.mode) ? choicePrompt() : state.question;
+    $('question-text').closest('.question-card').classList.toggle('choice-card', isChoiceMode(state.mode));
     deadline = performance.now() + state.remainingMs;
     rememberQuestion(state.mode, state.question);
+
+    if (isChoiceMode(state.mode)) {
+      const key = `${state.round}:${state.question}`;
+      if (key !== optionsKey) {
+        optionsKey = key;
+        const container = $('vote-options');
+        container.classList.remove('duel');
+        container.classList.add('choices');
+        const buttons = state.choices.map((choice) => {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = `option choice ${state.mode}`;
+          button.dataset.id = choice.id;
+          const emoji = document.createElement('span');
+          emoji.className = 'choice-emoji';
+          emoji.textContent = choice.emoji;
+          emoji.setAttribute('aria-hidden', 'true');
+          const label = document.createElement('span');
+          label.className = 'choice-label';
+          label.textContent = choice.label;
+          button.append(emoji, label);
+          return button;
+        });
+        const or = document.createElement('span');
+        or.className = 'vs';
+        or.textContent = 'ya da';
+        container.replaceChildren(buttons[0], or, buttons[1]);
+      }
+      return finishQuestionRender();
+    }
+    $('vote-options').classList.remove('choices');
 
     const candidates = state.duel
       ? state.duel.map((id) => state.players.find((player) => player.id === id)).filter(Boolean)
@@ -306,14 +341,24 @@
       });
       if (state.duel && buttons.length === 2) {
         const vs = document.createElement('span');
-        // Sevgililer modunda iki kişinin arasında VS yerine kalp durur.
-        vs.className = state.mode === 'cift' ? 'vs heart' : 'vs';
-        vs.textContent = state.mode === 'cift' ? '💞' : 'VS';
+        // Sevgililer ve Dostluk modlarında iki kişinin arasında VS yerine bir simge durur.
+        vs.className = PAIR_ICONS[state.mode] ? 'vs heart' : 'vs';
+        vs.textContent = PAIR_ICONS[state.mode] ?? 'VS';
         container.replaceChildren(buttons[0], vs, buttons[1]);
       } else {
         container.replaceChildren(...buttons);
       }
     }
+    finishQuestionRender();
+  }
+
+  // Bu mu O mu sorusunun üst yazısı (ör. "Ömür boyu…"); ön eki yoksa genel bir soru.
+  function choicePrompt() {
+    if (state.mode === 'benhic') return state.question;
+    return state.prompt ? `${state.prompt}…` : 'Hangisini seçerdin?';
+  }
+
+  function finishQuestionRender() {
     updateOptions();
 
     const online = state.players.filter((player) => player.connected).length;
@@ -343,7 +388,8 @@
 
   function renderResults() {
     $('results-round').textContent = `${MODE_LABELS[state.mode]} · Soru ${state.round}/${state.totalRounds}`;
-    $('results-question').textContent = state.question;
+    $('results-question').textContent = isChoiceMode(state.mode) ? choicePrompt() : state.question;
+    if (isChoiceMode(state.mode)) return renderChoiceResults();
 
     const topPercent = state.results.reduce((max, row) => Math.max(max, row.percent), 0);
     $('results-list').replaceChildren(...state.results.map((row) => {
@@ -368,9 +414,9 @@
       return item;
     }));
 
-    if (state.mode === 'cift') {
+    if (PAIR_ICONS[state.mode]) {
       $('results-summary').textContent = state.agreed
-        ? 'İkiniz de aynı kişiyi seçtiniz 💞'
+        ? `İkiniz de aynı kişiyi seçtiniz ${PAIR_ICONS[state.mode]}`
         : (state.votedCount < 2 ? 'İkinizden biri oy vermedi.' : 'Bu soruda farklı düşündünüz 😅');
     } else {
       $('results-summary').textContent = state.votedCount === 0
@@ -378,14 +424,71 @@
         : `${state.votedCount} kişi oy verdi. Kimin kimi seçtiği gizli.`;
     }
 
+    showNextButton();
+  }
+
+  // Ben Hiç ve Bu mu O mu: iki seçeneğin yüzdeleri, kimin ne seçtiği gizli.
+  function renderChoiceResults() {
+    const [first, second] = state.results;
+    $('results-list').replaceChildren(...state.results.map((row) => {
+      const item = document.createElement('li');
+      const isTop = state.votedCount > 0 && row.percent === Math.max(first.percent, second.percent);
+      item.classList.toggle('top', isTop && first.percent !== second.percent);
+
+      const fill = document.createElement('span');
+      fill.className = 'fill';
+      fill.style.setProperty('--percent', `${row.percent}%`);
+
+      const emoji = document.createElement('span');
+      emoji.className = 'result-emoji';
+      emoji.textContent = row.emoji;
+
+      const label = document.createElement('span');
+      label.className = 'label';
+      label.textContent = row.label;
+
+      const value = document.createElement('span');
+      value.className = 'value';
+      value.textContent = `%${row.percent}`;
+      item.append(fill, emoji, label, value);
+      return item;
+    }));
+
+    let summary;
+    if (state.votedCount === 0) summary = 'Bu soruda kimse seçim yapmadı.';
+    else if (state.mode === 'benhic') {
+      const yes = Math.round((first.percent / 100) * state.votedCount);
+      summary = yes === 0 ? 'Kimse yapmamış. Ne masum bir grup 😇'
+        : `${state.votedCount} kişiden ${yes} kişi yapmış. Kim olduğu gizli 🤫`;
+    } else if (first.percent === second.percent) summary = 'Tam ortadan ikiye bölündünüz! ⚖️';
+    else if (Math.max(first.percent, second.percent) === 100) summary = 'Herkes aynı şeyi seçti! 🤝';
+    else summary = `${state.votedCount} kişi seçti. Kimin neyi seçtiği gizli.`;
+    $('results-summary').textContent = summary;
+    showNextButton();
+  }
+
+  function showNextButton() {
     const next = $('next-button');
     next.hidden = !isHost();
-    next.textContent = state.round < state.totalRounds ? 'Sonraki soru' : 'Ödül törenine geç 🏆';
+    const lastLabel = isChoiceMode(state.mode) ? 'Oyun özetine geç 📊' : 'Ödül törenine geç 🏆';
+    next.textContent = state.round < state.totalRounds ? 'Sonraki soru' : lastLabel;
     $('results-wait').hidden = isHost();
+  }
+
+  // Türkçe ek: %33'ü, %60'ı, %50'si (sayının okunuşunun son kelimesine göre).
+  function percentWithSuffix(value) {
+    const ones = ['', "'i", "'si", "'ü", "'ü", "'i", "'sı", "'si", "'i", "'u"];
+    const tens = ["'ı", "'u", "'si", "'u", "'ı", "'si", "'ı", "'i", "'i", "'ı"];
+    const suffix = value === 100 ? "'ü" : value % 10 ? ones[value % 10] : tens[value / 10];
+    return `${value}${suffix}`;
   }
 
   function renderFinished() {
     const awards = state.awards ?? [];
+    // Ben Hiç ve Bu mu O mu'da kişi ödülü yok; grubun cevaplarının özeti gösterilir.
+    $('finish-title').innerHTML = isChoiceMode(state.mode)
+      ? 'Oyun <span class="accent">Özeti</span>'
+      : 'Ödül <span class="accent">Töreni</span>';
     const star = state.star;
     $('star-card').hidden = !star;
     if (star) {
@@ -399,12 +502,18 @@
     if (match) {
       const ratio = match.total ? match.agreed / match.total : 0;
       $('match-score').textContent = `${match.agreed}/${match.total}`;
-      $('match-text').textContent = ratio >= 0.8 ? 'Birbirinizi çok iyi tanıyorsunuz! 😍'
+      const friends = state.mode === 'dostluk';
+      $('match-emoji').textContent = PAIR_ICONS[state.mode] ?? '💞';
+      $('match-text').textContent = ratio >= 0.8
+        ? (friends ? 'Siz kardeşten öte olmuşsunuz! 🫶' : 'Birbirinizi çok iyi tanıyorsunuz! 😍')
         : ratio >= 0.5 ? 'Fena değil, ama konuşacak şeyleriniz var 😄'
-          : 'Bu ilişkide büyük tartışmalar var gibi 😅';
+          : (friends ? 'Bu dostluk biraz daha mesai istiyor 😅' : 'Bu ilişkide büyük tartışmalar var gibi 😅');
     }
 
     $('awards-empty').hidden = awards.length > 0;
+    $('awards-empty').textContent = PAIR_ICONS[state.mode]
+      ? 'Hiçbir soruda aynı kişiyi seçmediniz 😅'
+      : 'Bu oyunda kimse oy vermedi, ödül çıkmadı.';
     $('award-list').replaceChildren(...awards.map((award, index) => {
       const item = document.createElement('li');
       item.style.animationDelay = `${index * 70}ms`;
@@ -420,7 +529,14 @@
       question.textContent = award.question;
       const name = document.createElement('span');
       name.className = 'award-name';
-      name.textContent = award.winners.map((winner) => winner.name).join(' & ');
+      if (award.choice) {
+        // Ben Hiç: "Grubun %60'ı yapmış", Bu mu O mu: çoğunluğun seçtiği.
+        name.textContent = state.mode === 'benhic'
+          ? (award.percent === 0 ? 'Kimse yapmamış 😇' : award.percent === 100 ? 'Herkes yapmış 🙌' : `Grubun %${percentWithSuffix(award.percent)} yapmış`)
+          : (award.tie ? 'Tam ortadan bölündünüz ⚖️' : `${award.choice.emoji} ${award.choice.label}`);
+      } else {
+        name.textContent = award.winners.map((winner) => winner.name).join(' & ');
+      }
       body.append(question, name);
 
       const percent = document.createElement('span');

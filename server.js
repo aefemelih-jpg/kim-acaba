@@ -13,10 +13,40 @@ const CODE_LENGTH = 4;
 const MAX_NAME_LENGTH = 16;
 const MAX_JOIN_ATTEMPTS_PER_SOCKET = 30;
 const MAX_QUESTION_LENGTH = 120;
-const MODES = ['normal', 'kaos', 'ask', 'duello', 'cift', 'ozel'];
-// Sevgililer (cift) modu tam 2 kişiyle oynanır; diğer modlar config.minPlayers kişiyle.
-const COUPLE_MODE = 'cift';
-const COUPLE_PLAYERS = 2;
+const MODES = ['normal', 'kaos', 'ask', 'duello', 'cift', 'dostluk', 'benhic', 'bumu', 'ozel'];
+// Sevgililer (cift) ve Dostluk modları tam 2 kişiyle oynanır.
+const PAIR_MODES = new Set(['cift', 'dostluk']);
+const PAIR_PLAYERS = 2;
+const PAIR_LABELS = { cift: 'Sevgililer', dostluk: 'Dostluk' };
+// Ben Hiç ve Bu mu O mu modlarında kişi değil, iki seçenekten biri seçilir.
+const CHOICE_MODES = new Set(['benhic', 'bumu']);
+const BEN_HIC_CHOICES = [
+  { id: 'a', emoji: '🙋', label: 'Evet' },
+  { id: 'b', emoji: '🙅', label: 'Hayır' },
+];
+
+// Bu mu O mu sorusu "Ön ek:: 🍕 Pizza | 🍔 Hamburger" biçiminde yazılır (ön ek isteğe bağlı).
+function parseChoiceQuestion(text) {
+  const [prompt, body] = text.includes('::') ? text.split('::').map((part) => part.trim()) : ['', text];
+  const choices = body.split(' | ').map((part, index) => {
+    const trimmed = part.trim();
+    const space = trimmed.indexOf(' ');
+    return { id: index === 0 ? 'a' : 'b', emoji: trimmed.slice(0, space), label: trimmed.slice(space + 1).trim() };
+  });
+  return { prompt, choices };
+}
+
+function choicesFor(mode, question) {
+  return mode === 'bumu' ? parseChoiceQuestion(question).choices : BEN_HIC_CHOICES;
+}
+
+// Oyun sonundaki listede gösterilen kısa başlık.
+function choiceTitle(mode, question) {
+  if (mode !== 'bumu') return question;
+  const { prompt, choices } = parseChoiceQuestion(question);
+  const pair = choices.map((choice) => `${choice.emoji} ${choice.label}`).join(' / ');
+  return prompt ? `${prompt}: ${pair}` : pair;
+}
 const QUESTION_COUNTS = [10, 15, 20];
 // Tarayıcılar her moddaki görülen soruları hatırlar (en fazla bu kadar, en yeniler).
 const MAX_SEEN_FROM_CLIENT = 400;
@@ -197,6 +227,14 @@ function createGameServer(overrides = {}) {
 
   const connectedPlayers = (room) => [...room.players.values()].filter((p) => p.connected);
 
+  // Kaç kişiyle başlanabileceği moda göre değişir.
+  function modeMinPlayers(mode) {
+    if (PAIR_MODES.has(mode)) return PAIR_PLAYERS;
+    if (mode === 'bumu') return Math.min(2, config.minPlayers);
+    if (mode === 'benhic') return Math.min(3, config.minPlayers);
+    return config.minPlayers;
+  }
+
   function publicState(room) {
     const state = {
       code: room.code,
@@ -206,8 +244,8 @@ function createGameServer(overrides = {}) {
       questionCounts: QUESTION_COUNTS,
       locked: room.locked,
       hostId: room.hostId,
-      minPlayers: room.mode === COUPLE_MODE ? COUPLE_PLAYERS : config.minPlayers,
-      modeMaxPlayers: room.mode === COUPLE_MODE ? COUPLE_PLAYERS : null,
+      minPlayers: modeMinPlayers(room.mode),
+      modeMaxPlayers: PAIR_MODES.has(room.mode) ? PAIR_PLAYERS : null,
       maxPlayers: config.maxPlayers,
       round: room.round,
       totalRounds: room.deck.length,
@@ -224,6 +262,7 @@ function createGameServer(overrides = {}) {
     if (room.phase === 'question') {
       state.question = room.deck[room.round - 1];
       state.duel = room.duel;
+      if (CHOICE_MODES.has(room.mode)) Object.assign(state, choiceInfo(room));
       state.votedCount = room.votes.size;
       state.remainingMs = Math.max(0, room.deadline - Date.now());
       state.durationMs = config.questionSeconds * 1000;
@@ -233,16 +272,23 @@ function createGameServer(overrides = {}) {
       state.duel = room.duel;
       state.votedCount = room.lastVotedCount;
       state.results = room.results;
-      // Sevgililer modunda ikisi de aynı kişiyi seçtiyse "aynı fikirdesiniz" gösterilir.
-      if (room.mode === COUPLE_MODE) state.agreed = room.lastAgreed;
+      if (CHOICE_MODES.has(room.mode)) Object.assign(state, choiceInfo(room));
+      // Sevgililer ve Dostluk modlarında ikisi de aynı kişiyi seçtiyse "aynı fikirdesiniz" gösterilir.
+      if (PAIR_MODES.has(room.mode)) state.agreed = room.lastAgreed;
     }
     if (room.phase === 'finished') {
       // Ödüller en yüksek yüzdeden en düşüğe sıralanır.
       state.awards = [...room.awards].sort((a, b) => b.percent - a.percent);
       state.star = starOfTheGame(room.awards);
-      if (room.mode === COUPLE_MODE) state.match = room.match;
+      if (PAIR_MODES.has(room.mode)) state.match = room.match;
     }
     return state;
+  }
+
+  function choiceInfo(room) {
+    const question = room.deck[room.round - 1];
+    if (room.mode !== 'bumu') return { prompt: '', choices: BEN_HIC_CHOICES };
+    return parseChoiceQuestion(question);
   }
 
   function broadcast(room) {
@@ -295,8 +341,8 @@ function createGameServer(overrides = {}) {
       return;
     }
 
-    // Sevgililer modunda çiftten biri ayrılırsa oyun biter, herkes bekleme odasına döner.
-    if (room.mode === COUPLE_MODE && room.phase !== 'lobby' && room.couple?.includes(player.id)) {
+    // Sevgililer ve Dostluk modlarında ikiliden biri ayrılırsa oyun biter, bekleme odasına dönülür.
+    if (PAIR_MODES.has(room.mode) && room.phase !== 'lobby' && room.couple?.includes(player.id)) {
       resetToLobby(room);
       return;
     }
@@ -365,12 +411,20 @@ function createGameServer(overrides = {}) {
   function endQuestion(room) {
     if (room.phase !== 'question') return;
     clearTimeout(room.questionTimer);
-    const candidates = [...room.players.values()]
-      .filter((player) => !room.duel || room.duel.includes(player.id));
-    room.results = calculateResults(candidates, room.votes);
+    const question = room.deck[room.round - 1];
+    if (CHOICE_MODES.has(room.mode)) {
+      // Seçenekler hep aynı sırada (Evet/Hayır, sol/sağ) gösterilir.
+      const choices = choicesFor(room.mode, question);
+      const rows = calculateResults(choices.map((choice) => ({ id: choice.id, name: choice.label })), room.votes);
+      room.results = choices.map((choice) => ({ ...choice, percent: rows.find((row) => row.id === choice.id).percent }));
+    } else {
+      const candidates = [...room.players.values()]
+        .filter((player) => !room.duel || room.duel.includes(player.id));
+      room.results = calculateResults(candidates, room.votes);
+    }
     room.lastVotedCount = room.votes.size;
-    room.lastAgreed = room.votes.size === COUPLE_PLAYERS && room.results[0]?.percent === 100;
-    if (room.mode === COUPLE_MODE) {
+    room.lastAgreed = room.votes.size === PAIR_PLAYERS && room.results[0]?.percent === 100;
+    if (PAIR_MODES.has(room.mode)) {
       room.match.total += 1;
       if (room.lastAgreed) room.match.agreed += 1;
     }
@@ -378,9 +432,26 @@ function createGameServer(overrides = {}) {
     room.votes = new Map();
     room.phase = 'results';
 
+    // Ben Hiç ve Bu mu O mu: oyun sonunda her sorunun grup sonucu listelenir (kişi yok).
+    if (CHOICE_MODES.has(room.mode)) {
+      if (room.lastVotedCount > 0) {
+        const [first, second] = room.results;
+        const winner = room.mode === 'benhic' ? first : (first.percent >= second.percent ? first : second);
+        room.awards.push({
+          question: choiceTitle(room.mode, question),
+          winners: [],
+          choice: { emoji: winner.emoji, label: winner.label },
+          tie: room.mode === 'bumu' && first.percent === second.percent,
+          percent: winner.percent,
+        });
+      }
+      return broadcast(room);
+    }
+
     // Oyun sonu ödülleri için her sorunun kazananı (beraberlikte hepsi) saklanır.
     const top = room.results[0]?.percent ?? 0;
-    if (top > 0) {
+    // İki kişilik modlarda sadece ikisinin aynı kişiyi seçtiği sorular ödül sayılır.
+    if (top > 0 && (!PAIR_MODES.has(room.mode) || room.lastAgreed)) {
       const winners = room.results.filter((row) => row.percent === top);
       room.awards.push({
         question: room.deck[room.round - 1],
@@ -406,7 +477,7 @@ function createGameServer(overrides = {}) {
     room.results = null;
     // Sevgililer modunda da düellodaki gibi sadece çiftin iki kişisi seçilebilir.
     if (room.mode === 'duello') room.duel = pickDuel(room);
-    else if (room.mode === COUPLE_MODE) room.duel = [...room.couple];
+    else if (PAIR_MODES.has(room.mode)) room.duel = [...room.couple];
     else room.duel = null;
     room.phase = 'question';
     const durationMs = config.questionSeconds * 1000;
@@ -618,11 +689,11 @@ function createGameServer(overrides = {}) {
       const { room } = context;
       if (room.phase !== 'lobby') return reply({ ok: false, error: 'Oyun zaten başladı.' });
       const online = connectedPlayers(room).length;
-      if (room.mode === COUPLE_MODE && online !== COUPLE_PLAYERS) {
-        return reply({ ok: false, error: 'Sevgililer modu sadece 2 kişiyle oynanır.' });
+      if (PAIR_MODES.has(room.mode) && online !== PAIR_PLAYERS) {
+        return reply({ ok: false, error: `${PAIR_LABELS[room.mode]} modu sadece 2 kişiyle oynanır.` });
       }
-      if (room.mode !== COUPLE_MODE && online < config.minPlayers) {
-        return reply({ ok: false, error: `Başlamak için en az ${config.minPlayers} kişi gerekiyor.` });
+      if (online < modeMinPlayers(room.mode)) {
+        return reply({ ok: false, error: `Başlamak için en az ${modeMinPlayers(room.mode)} kişi gerekiyor.` });
       }
       if (room.mode === 'ozel' && room.customQuestions.length < config.minCustomQuestions) {
         return reply({ ok: false, error: `Başlamak için en az ${config.minCustomQuestions} soru ekleyin.` });
@@ -658,7 +729,7 @@ function createGameServer(overrides = {}) {
       room.round = 0;
       room.awards = [];
       room.match = { agreed: 0, total: 0 };
-      room.couple = room.mode === COUPLE_MODE ? connectedPlayers(room).map((player) => player.id) : null;
+      room.couple = PAIR_MODES.has(room.mode) ? connectedPlayers(room).map((player) => player.id) : null;
       room.duelCounts = new Map();
       startQuestion(room);
       return reply({ ok: true });
@@ -723,7 +794,10 @@ function createGameServer(overrides = {}) {
       }
       const { room, player } = context;
       if (room.votes.has(player.id)) return reply({ ok: false, error: 'Bu soruda zaten oy verdin.' });
-      if (!room.players.has(data.targetId) || (room.duel && !room.duel.includes(data.targetId))) {
+      const validTarget = CHOICE_MODES.has(room.mode)
+        ? data.targetId === 'a' || data.targetId === 'b'
+        : room.players.has(data.targetId) && (!room.duel || room.duel.includes(data.targetId));
+      if (!validTarget) {
         return reply({ ok: false, error: 'Geçersiz seçim.' });
       }
 

@@ -25,7 +25,7 @@
     },
     {
       title: '1. Oda kur ya da katıl',
-      text: 'Biriniz <b>“Oda kur”</b>a basar, ekranda <b>4 haneli bir kod</b> çıkar. Diğerleri <b>“Odaya katıl”</b>dan bu kodu yazar ya da gelen davet linkine tıklar. Oynamak için <b>en az 4 kişi</b> gerekir (💞 Sevgililer modu 2 kişiyle oynanır).',
+      text: 'Biriniz <b>“Oda kur”</b>a basar, ekranda <b>4 haneli bir kod</b> çıkar. Diğerleri <b>“Odaya katıl”</b>dan bu kodu yazar ya da gelen davet linkine tıklar. Çoğu mod <b>en az 4 kişiyle</b> oynanır; 💞 Sevgililer ve 🤝 Dostluk ise <b>2 kişiyle</b>.',
       scene: () => `
         <div class="tut-room">
           <div class="tut-mini-card">
@@ -40,14 +40,17 @@
     },
     {
       title: '2. Karakterini ve modu seç',
-      text: 'Herkes kendine bir <b>karakter</b> seçer. Odayı kuran kişi (<b>👑 kurucu</b>) oyun modunu ve kaç soru olacağını seçer, herkes gelince <b>“Oyunu başlat”</b>a basar.',
+      text: 'Herkes kendine bir <b>karakter</b> seçer. Odayı kuran kişi (<b>👑 kurucu</b>) oyun modunu ve kaç soru olacağını seçer, herkes gelince <b>“Oyunu başlat”</b>a basar. 🙊 Ben Hiç… ve ⚖️ Bu mu O mu? modlarında kişi değil, <b>iki seçenekten biri</b> seçilir.',
       scene: () => `
-        <div class="tut-modes">
+        <div class="tut-modes three">
           <span class="tut-mode selected"><i>😄</i>Normal</span>
           <span class="tut-mode"><i>⚔️</i>Düello</span>
           <span class="tut-mode"><i>💋</i>Aşk &amp; Flört</span>
           <span class="tut-mode"><i>🔥</i>Kaos</span>
           <span class="tut-mode"><i>💞</i>Sevgililer</span>
+          <span class="tut-mode"><i>🤝</i>Dostluk</span>
+          <span class="tut-mode"><i>🙊</i>Ben Hiç…</span>
+          <span class="tut-mode"><i>⚖️</i>Bu mu O mu?</span>
           <span class="tut-mode"><i>✍️</i>Kendi Soruların</span>
         </div>`,
     },

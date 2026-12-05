@@ -5,6 +5,32 @@ Canlı site: https://kim-acaba.onrender.com
 
 ---
 
+## 05.12.2026 – 3 yeni mod: Dostluk, Ben Hiç, Bu mu O mu?
+
+**🤝 Dostluk (yeni, 2 kişilik, 259 soru)**
+- En yakın arkadaşınla oynanır; Sevgililer modu gibi çalışır, ikinizin arasında 🤝 durur.
+- Oyun sonunda uyum puanı ve dostluğa özel yorumlar ("Siz kardeşten öte olmuşsunuz! 🫶").
+- Örnek: "Gece 3'te diğerini kim arar?", "Grup ödevinde işi asıl kim yapar?"
+
+**🙊 Ben Hiç… (yeni, en az 3 kişi, 250 soru)**
+- "Hiç ilk buluşmada öpüştün mü?" gibi sorulara herkes gizlice Evet ya da Hayır der.
+- Sadece "3 kişiden 1 kişi yapmış" gibi sonuç çıkar; kimin ne dediği görünmez.
+- Oyun sonunda "Oyun Özeti": her soruda grubun yüzde kaçının yaptığı.
+- Liste kontrol edildi: 2 soru isteğe göre (B201, B206), 14 anlamsız ya da belirsiz soru daha çıkarıldı, 8 yeni soru eklendi.
+
+**⚖️ Bu mu O mu? (yeni, en az 2 kişi, 251 soru)**
+- Sadece zor ikilemler: "Bir yıl boyunca telefonsuz mu, müziksiz mi?" gibi, iki seçeneğin de bir bedeli var.
+- Her seçenek büyük bir resimle (emoji) kart olarak gösterilir.
+- Sonuçta yüzdeler, eşitlikte "Tam ortadan ikiye bölündünüz! ⚖️" yazar.
+- "Aslan mı kaplan mı?" gibi basit tercih soruları çıkarıldı.
+
+**Diğer**
+- Sevgililer ve Dostluk'ta ödül listesinde artık sadece ikinizin aynı kişiyi seçtiği sorular var.
+- "Nasıl oynanır?" rehberi yeni modlarla güncellendi.
+- Testler: 3 yeni mod için 3 yeni test (toplam 28).
+
+---
+
 ## 05.12.2026 – 💞 Sevgililer modu ve soru tekrarı düzeltmesi
 
 **Sevgililer modu (yeni)**
