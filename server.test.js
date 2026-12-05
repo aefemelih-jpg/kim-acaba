@@ -452,3 +452,19 @@ test('ana sayfa ve istemci kütüphanesi sunulur', async () => {
   assert.equal((await fetch(`${url}/onizleme.png`)).status, 200);
   assert.equal((await fetch(`${url}/socket.io/socket.io.js`)).status, 200);
 });
+
+test('oyuncu karakterini seçer, değiştirir ve geçersiz karakter reddedilir', async () => {
+  const host = await client();
+  const created = await send(host, 'createRoom', { name: 'Ali', avatar: 12 });
+  assert.equal(created.state.players[0].avatar, 12);
+
+  const guest = await client();
+  const joined = await send(guest, 'joinRoom', { code: created.code, name: 'Ayşe', avatar: '<script>' });
+  assert.equal(joined.ok, true);
+  assert.equal(joined.state.players[1].avatar, null, 'geçersiz karakter saklanmamalı');
+
+  const changed = waitForState(host, (state) => state.players[1].avatar === 27);
+  assert.equal((await send(guest, 'setAvatar', { avatar: 27 })).ok, true);
+  await changed;
+  assert.equal((await send(guest, 'setAvatar', { avatar: 999 })).ok, false);
+});

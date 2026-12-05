@@ -5,19 +5,32 @@
   const SEEN_KEY = 'kim-acaba-gorulen-sorular';
   const SEEN_LIMIT = 40;
   const MODE_LABELS = { normal: 'Normal', kaos: 'Kaos', ask: 'Aşk & Flört', duello: 'Düello', ozel: 'Özel' };
-  const AVATAR_COLORS = ['#f9d5cf', '#fbe3c4', '#d6ebdc', '#d5e5f3', '#e5dcf2', '#f6d9e5', '#e9e2d3', '#d9ece9'];
   const AWARD_EMOJIS = ['🏆', '🥇', '🎖️', '🌟', '🔥', '💎', '🎯', '🚀', '🎉', '👀'];
 
-  function avatar(name, big = false) {
+  // Oyuncunun seçtiği karakter çizilir; seçmemişse isminden sabit bir karakter üretilir.
+  function avatarSvg(player) {
+    return KimAvatar.svg(player.avatar ?? KimAvatar.fromName(player.name));
+  }
+
+  function avatar(player, big = false) {
     const element = document.createElement('span');
     element.className = big ? 'avatar big' : 'avatar';
-    let hash = 0;
-    for (const char of name) hash = (hash * 31 + char.codePointAt(0)) >>> 0;
-    element.style.setProperty('--avatar', AVATAR_COLORS[hash % AVATAR_COLORS.length]);
-    element.textContent = Array.from(name)[0] ?? '?';
+    element.innerHTML = avatarSvg(player);
     element.setAttribute('aria-hidden', 'true');
     return element;
   }
+
+  // --- Kendi karakterim: bu tarayıcıda saklanır, odaya girerken sunucuya gönderilir ---
+  const CHARACTER_KEY = 'kim-acaba-karakter';
+  let myCharacter = (() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(CHARACTER_KEY));
+      if (KimAvatar.isValid(saved)) return saved;
+    } catch { /* depolama kapalı olabilir */ }
+    const fresh = KimAvatar.random();
+    try { localStorage.setItem(CHARACTER_KEY, JSON.stringify(fresh)); } catch { /* yok say */ }
+    return fresh;
+  })();
 
   // Bu tarayıcıda görülen sorular hatırlanır; kurucu olunca sunucuya gönderilir
   // ve aynı sorular tekrar tekrar gelmez.
@@ -189,7 +202,7 @@
         tag.textContent = player.connected ? '👑 Kurucu' : 'Bağlantı koptu';
         meta.append(tag);
       }
-      item.append(avatar(player.name), meta);
+      item.append(avatar(player), meta);
 
       if (isHost() && player.id !== session.playerId) {
         const kick = document.createElement('button');
@@ -274,7 +287,7 @@
     const candidates = state.duel
       ? state.duel.map((id) => state.players.find((player) => player.id === id)).filter(Boolean)
       : state.players;
-    const key = `${state.round}:${candidates.map((player) => `${player.id}=${player.name}`).join(',')}`;
+    const key = `${state.round}:${candidates.map((player) => `${player.id}=${player.name}=${player.avatar}`).join(',')}`;
     if (key !== optionsKey) {
       optionsKey = key;
       const container = $('vote-options');
@@ -286,7 +299,7 @@
         button.dataset.id = player.id;
         const label = document.createElement('span');
         label.textContent = player.name;
-        button.append(avatar(player.name, Boolean(state.duel)), label);
+        button.append(avatar(player, Boolean(state.duel)), label);
         return button;
       });
       if (state.duel && buttons.length === 2) {
@@ -347,7 +360,8 @@
       value.className = 'value';
       value.textContent = `%${row.percent}`;
 
-      item.append(fill, avatar(row.name), label, value);
+      const player = state.players.find((candidate) => candidate.id === row.id) ?? row;
+      item.append(fill, avatar(player), label, value);
       return item;
     }));
 
@@ -405,7 +419,7 @@
   const NAME_KEY = 'kim-acaba-isim';
 
   function selectTab(tab) {
-    for (const button of document.querySelectorAll('.segment')) {
+    for (const button of document.querySelectorAll('[data-tab]')) {
       const selected = button.dataset.tab === tab;
       button.classList.toggle('selected', selected);
       button.setAttribute('aria-selected', String(selected));
@@ -450,7 +464,7 @@
     });
   }
 
-  for (const button of document.querySelectorAll('.segment')) {
+  for (const button of document.querySelectorAll('[data-tab]')) {
     button.addEventListener('click', () => selectTab(button.dataset.tab));
   }
 
@@ -460,7 +474,7 @@
     const name = input.value.trim();
     if (!name) return showFieldError(input, 'create-name-error', 'Önce adını yaz.');
     rememberName(name);
-    const reply = await request('createRoom', { name });
+    const reply = await request('createRoom', { name, avatar: myCharacter });
     if (reply.ok) applySession(reply);
   });
 
@@ -473,7 +487,7 @@
     if (code.length !== 4) return showFieldError(codeInput, 'code-error', 'Oda kodu 4 haneli olmalı.');
     if (!name) return showFieldError(nameInput, 'join-name-error', 'Adını yazmayı unuttun! Arkadaşların seni bu isimle görecek.');
     rememberName(name);
-    const reply = await request('joinRoom', { name, code });
+    const reply = await request('joinRoom', { name, code, avatar: myCharacter });
     if (reply.ok) applySession(reply);
   });
 
@@ -593,6 +607,128 @@
     }
     if (state.phase === 'question') renderQuestion();
   });
+
+  // --- Açılır pencereler (ayarlar, karakter) ---
+  function openModal(id) { $(id).hidden = false; }
+  function closeModal(id) { $(id).hidden = true; }
+
+  for (const id of ['settings', 'character']) {
+    const modal = $(id);
+    modal.addEventListener('click', (event) => {
+      // Pencerenin dışına ya da kapat düğmesine tıklanınca kapanır.
+      if (event.target === modal || event.target.closest('[data-close]')) closeModal(id);
+    });
+  }
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    if (!$('character').hidden) closeModal('character');
+    else closeModal('settings');
+  });
+
+  // --- Gece / gündüz ---
+  const THEME_KEY = 'kim-acaba-tema';
+
+  function applyTheme(theme) {
+    document.documentElement.dataset.theme = theme;
+    document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#17142a' : '#f7f4fc';
+    for (const button of $('theme-options').children) {
+      const selected = button.dataset.themeChoice === theme;
+      button.classList.toggle('selected', selected);
+      button.setAttribute('aria-pressed', String(selected));
+    }
+  }
+
+  applyTheme(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
+  $('theme-options').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-theme-choice]');
+    if (!button) return;
+    applyTheme(button.dataset.themeChoice);
+    try { localStorage.setItem(THEME_KEY, button.dataset.themeChoice); } catch { /* yok say */ }
+  });
+
+  $('settings-button').addEventListener('click', () => openModal('settings'));
+
+  // --- Karakter seçme ---
+  let draft = null;
+  let characterTab = null;
+
+  function showMyCharacter() {
+    const svg = KimAvatar.svg(myCharacter);
+    $('home-avatar').innerHTML = svg;
+    $('settings-avatar').innerHTML = svg;
+  }
+
+  function renderCharacterEditor() {
+    $('character-avatar').innerHTML = KimAvatar.svg(draft);
+    $('character-tabs').replaceChildren(...KimAvatar.GROUPS.map((group) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'segment';
+      button.dataset.group = group.key;
+      button.textContent = group.label;
+      const selected = group.key === characterTab;
+      button.classList.toggle('selected', selected);
+      button.setAttribute('role', 'tab');
+      button.setAttribute('aria-selected', String(selected));
+      return button;
+    }));
+    const group = KimAvatar.GROUPS.find((item) => item.key === characterTab);
+    $('character-grid').replaceChildren(...group.ids.map((id) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'character-choice';
+      button.dataset.id = id;
+      const selected = id === draft;
+      button.classList.toggle('selected', selected);
+      button.setAttribute('aria-pressed', String(selected));
+      button.setAttribute('aria-label', `Karakter ${id + 1}`);
+      button.innerHTML = KimAvatar.svg(id);
+      return button;
+    }));
+  }
+
+  function openCharacterEditor() {
+    draft = myCharacter;
+    characterTab = KimAvatar.groupOf(draft);
+    closeModal('settings');
+    renderCharacterEditor();
+    openModal('character');
+  }
+
+  $('character-tabs').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-group]');
+    if (!button) return;
+    characterTab = button.dataset.group;
+    renderCharacterEditor();
+  });
+
+  $('character-grid').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-id]');
+    if (!button) return;
+    draft = Number(button.dataset.id);
+    renderCharacterEditor();
+  });
+
+  $('character-random').addEventListener('click', () => {
+    draft = KimAvatar.random();
+    characterTab = KimAvatar.groupOf(draft);
+    renderCharacterEditor();
+  });
+
+  $('character-save').addEventListener('click', async () => {
+    myCharacter = draft;
+    try { localStorage.setItem(CHARACTER_KEY, JSON.stringify(myCharacter)); } catch { /* yok say */ }
+    showMyCharacter();
+    closeModal('character');
+    // Odadaysan herkes yeni karakterini hemen görür.
+    if (session && state) await request('setAvatar', { avatar: myCharacter });
+    showToast('Karakterin kaydedildi.');
+  });
+
+  for (const id of ['home-character', 'settings-character', 'lobby-character']) {
+    $(id).addEventListener('click', openCharacterEditor);
+  }
+  showMyCharacter();
 
   socket.on('state', (nextState) => {
     if (session && nextState.code === session.code) render(nextState);

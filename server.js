@@ -78,6 +78,13 @@ function cleanName(value) {
   return cleanText(value, MAX_NAME_LENGTH);
 }
 
+// Karakter: hazır karakterlerden seçilenin numarası. Çizim tarayıcıda yapılır,
+// burada sadece geçerli bir numara olduğu kontrol edilir.
+const MAX_AVATAR_ID = 63;
+function cleanAvatar(value) {
+  return Number.isInteger(value) && value >= 0 && value <= MAX_AVATAR_ID ? value : null;
+}
+
 function nameKey(name) {
   return name.toLocaleLowerCase('tr');
 }
@@ -185,7 +192,7 @@ function createGameServer(overrides = {}) {
       maxPlayers: config.maxPlayers,
       round: room.round,
       totalRounds: room.deck.length,
-      players: [...room.players.values()].map(({ id, name, connected }) => ({ id, name, connected })),
+      players: [...room.players.values()].map(({ id, name, avatar, connected }) => ({ id, name, avatar, connected })),
     };
 
     if (room.phase === 'lobby') {
@@ -230,11 +237,12 @@ function createGameServer(overrides = {}) {
     }
   }
 
-  function newPlayer(name) {
+  function newPlayer(name, avatar) {
     return {
       id: crypto.randomUUID(),
       token: crypto.randomBytes(24).toString('hex'),
       name,
+      avatar,
       connected: false,
       socketId: null,
       removalTimer: null,
@@ -426,7 +434,7 @@ function createGameServer(overrides = {}) {
       }
       roomCreations.hit(socket.data.ip);
 
-      const player = newPlayer(name);
+      const player = newPlayer(name, cleanAvatar(data.avatar));
       const room = {
         code: generateCode(),
         phase: 'lobby',
@@ -483,6 +491,7 @@ function createGameServer(overrides = {}) {
         if (existing.connected) return reply({ ok: false, error: 'Bu isim odada kullanılıyor.' });
         // Düşen oyuncu aynı isimle geri dönüyor. Oyu gizli kalsın diye myVote gönderilmez.
         existing.token = crypto.randomBytes(24).toString('hex');
+        existing.avatar = cleanAvatar(data.avatar) ?? existing.avatar;
         bindSocket(socket, room, existing);
         reply(sessionReply(room, existing));
         return broadcast(room);
@@ -492,7 +501,7 @@ function createGameServer(overrides = {}) {
       if (room.locked) return reply({ ok: false, error: 'Bu oda kilitli, yeni oyuncu alınmıyor.' });
       if (room.players.size >= config.maxPlayers) return reply({ ok: false, error: 'Bu oda dolu.' });
 
-      const player = newPlayer(name);
+      const player = newPlayer(name, cleanAvatar(data.avatar));
       room.players.set(player.id, player);
       bindSocket(socket, room, player);
       reply(sessionReply(room, player));
@@ -511,6 +520,16 @@ function createGameServer(overrides = {}) {
       // Oy, yalnızca tokena sahip olan asıl cihaza geri gösterilir.
       reply(sessionReply(room, player, { myVote: room.votes.get(player.id) ?? null }));
       return broadcast(room);
+    });
+
+    on('setAvatar', (data, reply) => {
+      const context = currentContext(socket);
+      if (!context) return reply({ ok: false, error: 'Önce bir odaya gir.' });
+      const avatar = cleanAvatar(data.avatar);
+      if (!avatar) return reply({ ok: false, error: 'Karakter kaydedilemedi.' });
+      context.player.avatar = avatar;
+      reply({ ok: true });
+      return broadcast(context.room);
     });
 
     on('leaveRoom', (_data, reply) => {

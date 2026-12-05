@@ -23,11 +23,25 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&display=swap">
   <link rel="stylesheet" href="style.css">
+  <script>
+    // Tema sayfa çizilmeden önce uygulanır, böylece açılışta beyaz bir parlama olmaz.
+    (() => {
+      let theme = null;
+      try { theme = localStorage.getItem('kim-acaba-tema'); } catch {}
+      if (theme !== 'dark' && theme !== 'light') theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      document.documentElement.dataset.theme = theme;
+      document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#17142a' : '#f7f4fc';
+    })();
+  </script>
 </head>
 <body>
   <div id="connection-banner" class="banner" hidden>Bağlantı koptu, yeniden bağlanılıyor…</div>
 
   <main class="app">
+    <div class="topbar">
+      <button id="settings-button" class="icon-button" type="button" aria-label="Ayarlar" title="Ayarlar">⚙️</button>
+    </div>
+
     <!-- Giriş -->
     <section id="screen-home" class="screen home">
       <header class="hero">
@@ -43,6 +57,14 @@
 
       <div class="card stack">
         <p id="invite-banner" class="invite-banner" hidden></p>
+        <button id="home-character" class="character-row" type="button">
+          <span id="home-avatar" class="avatar big"></span>
+          <span class="character-text">
+            <strong>Karakterin</strong>
+            <span>Kız, erkek ya da hayvan: birini seç</span>
+          </span>
+          <span class="character-edit">Değiştir</span>
+        </button>
         <div class="segmented" role="tablist" aria-label="Ne yapmak istiyorsun?">
           <button id="tab-join" class="segment selected" type="button" role="tab" aria-selected="true" data-tab="join">🚪 Odaya katıl</button>
           <button id="tab-create" class="segment" type="button" role="tab" aria-selected="false" data-tab="create">✨ Oda kur</button>
@@ -96,6 +118,7 @@
           <span id="player-count" class="pill"></span>
         </div>
         <ul id="player-list" class="player-list"></ul>
+        <button id="lobby-character" class="chip-button lobby-character" type="button">🎨 Karakterimi değiştir</button>
         <div id="lock-row" class="lock-row">
           <span id="lock-text" class="muted-small"></span>
           <button id="lock-button" class="chip-button" type="button" hidden></button>
@@ -238,9 +261,58 @@
     </div>
   </div>
 
+  <!-- Ayarlar -->
+  <div id="settings" class="modal" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
+    <div class="modal-card sheet">
+      <div class="sheet-head">
+        <h2 id="settings-title">Ayarlar</h2>
+        <button class="close-button" type="button" data-close aria-label="Kapat">✕</button>
+      </div>
+      <div class="setting">
+        <h3>Görünüm</h3>
+        <div id="theme-options" class="segmented" role="group" aria-label="Görünüm">
+          <button class="segment" type="button" data-theme-choice="light">☀️ Gündüz</button>
+          <button class="segment" type="button" data-theme-choice="dark">🌙 Gece</button>
+        </div>
+      </div>
+      <div class="setting">
+        <h3>Karakter</h3>
+        <button id="settings-character" class="character-row" type="button">
+          <span id="settings-avatar" class="avatar big"></span>
+          <span class="character-text">
+            <strong>Karakterim</strong>
+            <span>Oyunda herkes seni bununla görür</span>
+          </span>
+          <span class="character-edit">Değiştir</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Karakter düzenleme -->
+  <div id="character" class="modal" role="dialog" aria-modal="true" aria-labelledby="character-title" hidden>
+    <div class="modal-card sheet character-sheet">
+      <div class="sheet-head">
+        <h2 id="character-title">Karakterini seç</h2>
+        <button class="close-button" type="button" data-close aria-label="Kapat">✕</button>
+      </div>
+      <div class="character-preview">
+        <span id="character-avatar" class="avatar huge"></span>
+        <button id="character-random" class="chip-button" type="button">🎲 Rastgele</button>
+      </div>
+      <div id="character-tabs" class="segmented character-tabs" role="tablist" aria-label="Karakter türü"></div>
+      <div id="character-grid" class="character-grid"></div>
+      <div class="modal-actions">
+        <button class="button secondary" type="button" data-close>Vazgeç</button>
+        <button id="character-save" class="button primary" type="button">Kaydet</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast" role="alert" hidden></div>
 
   <script src="/socket.io/socket.io.js"></script>
+  <script src="avatar.js"></script>
   <script src="client.js"></script>
 </body>
 </html>
