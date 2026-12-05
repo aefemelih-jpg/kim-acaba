@@ -5,6 +5,25 @@ Canlı site: https://kim-acaba.onrender.com
 
 ---
 
+## 05.12.2026 – Soru sayısı 4 katına çıktı
+
+**Yeni soru sayıları (eski → yeni)**
+- Normal: 70 → 267
+- Kaos: 55 → 249
+- Aşk & Flört: 60 → 251
+- Düello: 55 → 252
+- Toplam: 240 → 1019. Bir modu 12-25 kez oynayana kadar aynı soru tekrar gelmiyor.
+
+**Düzeltmeler**
+- Birbirinin tekrarı olan sorular birleştirildi (ör. "Aldığı borcu geri vermeyen kim?" ile "Ödünç aldığı şeyi asla geri getirmeyen kim?").
+- Tek kelimesi zıt anlamlısıyla değişmiş çiftlerden biri çıkarıldı (ör. "en şanslı / en şanssız").
+- Anlaşılmayan sorular düzeltildi ya da çıkarıldı (ör. "Bu soruları en çok kendine yakıştıran kim?").
+- Bütün sorular aynı kalıba getirildi: "… kim?" ve düelloda "Hangisi …?".
+- Aşk & Flört'e biraz daha cesur sorular eklendi (açık cinsellik yok).
+- Yeni liste kontrol edildi; 5 soru çıkarıldı, geri kalanlar onaylandı.
+
+---
+
 ## 05.12.2026 – "Nasıl oynanır?" rehberi
 
 **Rehber**
