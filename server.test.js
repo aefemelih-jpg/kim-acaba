@@ -450,7 +450,7 @@ test('ana sayfa ve istemci kütüphanesi sunulur', async () => {
   const page = await fetch(url);
   assert.equal(page.status, 200);
   const html = await page.text();
-  assert.match(html, /Kim Acaba/);
+  assert.match(html, /Acaba Kim/);
   assert.ok(html.includes(`content="${url}/onizleme.png"`), 'önizleme resmi tam adresle verilmeli');
   assert.ok(!html.includes('__SITE_URL__'));
   assert.equal((await fetch(`${url}/onizleme.png`)).status, 200);

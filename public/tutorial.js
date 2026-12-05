@@ -13,7 +13,7 @@
 
   const STEPS = [
     {
-      title: 'Kim Acaba? nedir?',
+      title: 'Acaba Kim? nedir?',
       text: 'Arkadaş grubunla oynanan bir oylama oyunu. Ekrana <b>“Grubun en uykucusu kim?”</b> gibi sorular gelir, herkes gizlice <b>gruptan birini</b> seçer. Bakalım arkadaşların seni nasıl görüyor!',
       scene: () => `
         <div class="tut-intro">

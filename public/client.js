@@ -676,13 +676,13 @@
 
   // --- Davet ---
   const inviteLink = () => `${location.origin}/?kod=${state.code}`;
-  const inviteText = () => `Kim Acaba? oynuyoruz! 🤔 Oda kodu: ${state.code}. Bu linke tıklayıp katıl:`;
+  const inviteText = () => `Acaba Kim? oynuyoruz! 🤔 Oda kodu: ${state.code}. Bu linke tıklayıp katıl:`;
 
   $('invite-button').addEventListener('click', async () => {
     // Telefonda paylaşım menüsü açılır (WhatsApp, Instagram...). Desteklenmezse WhatsApp açılır.
     if (navigator.share) {
       try {
-        await navigator.share({ title: 'Kim Acaba?', text: inviteText(), url: inviteLink() });
+        await navigator.share({ title: 'Acaba Kim?', text: inviteText(), url: inviteLink() });
         return;
       } catch (error) {
         if (error?.name === 'AbortError') return;

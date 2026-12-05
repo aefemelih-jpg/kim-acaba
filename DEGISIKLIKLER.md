@@ -1,9 +1,17 @@
-# Değişiklik Günlüğü – Kim Acaba?
+# Değişiklik Günlüğü – Acaba Kim? (eski adı: Kim Acaba?)
 
 Sitede yapılan her değişiklik burada, en yenisi en üstte olacak şekilde tarihiyle yazılır.
 Canlı site: https://kim-acaba.onrender.com
 
 ---
+
+## 06.12.2026 – Yeni ad: Acaba Kim? + Gizlilik ve KVKK sayfası
+
+- Oyunun adı "Kim Acaba?" yerine "Acaba Kim?" oldu: ana sayfa başlığı, sekme adı, "Nasıl oynanır?" rehberi, davet mesajı ve WhatsApp önizleme resmi yenilendi.
+- Yeni "Gizlilik ve KVKK" sayfası eklendi: hangi bilgilerin neden tutulduğu, ne kadar saklandığı, haklar ve başvuru adresi (veri sorumlusu: Efe Melih Ağdemir).
+- Giriş ekranının altına "Gizlilik ve KVKK · İletişim" bağlantıları ve iletişim adresi (acabakimoyun@gmail.com) eklendi.
+- Aşk & Flört ve Sevgililer modlarına "16+" yaş notu eklendi.
+- Başlık yazı tipi artık Google'dan değil kendi sitemizden geliyor (ziyaretçi bilgisi Google'a gitmiyor).
 
 ## 05.12.2026 – İki kişilik modlarda gereksiz cümle kaldırıldı
 
