@@ -854,3 +854,20 @@ input.invalid:focus { box-shadow: 0 0 0 4px var(--danger-ring); }
 .tut-award { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); font-size: 0.85rem; font-weight: 800; }
 .tut-award span { flex: 1; }
 .tut-award em { font-style: normal; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); font-size: 0.75rem; font-weight: 900; }
+
+/* Sevgililer modu: oyun sonu uyum kartı */
+.match-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 20px 18px;
+  border-radius: 24px;
+  text-align: center;
+  background: var(--accent-soft);
+  border: 1.5px solid var(--accent-mid);
+  animation: enter 0.45s ease-out;
+}
+.match-emoji { font-size: 2.2rem; line-height: 1; margin-bottom: 4px; }
+.match-score { font-family: var(--display); font-size: 2.4rem; font-weight: 700; color: var(--accent-text); line-height: 1.1; }
+.vs.heart { background: var(--accent-soft); font-size: 1.3rem; }

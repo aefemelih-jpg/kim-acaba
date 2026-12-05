@@ -13,9 +13,14 @@ const CODE_LENGTH = 4;
 const MAX_NAME_LENGTH = 16;
 const MAX_JOIN_ATTEMPTS_PER_SOCKET = 30;
 const MAX_QUESTION_LENGTH = 120;
-const MODES = ['normal', 'kaos', 'ask', 'duello', 'ozel'];
+const MODES = ['normal', 'kaos', 'ask', 'duello', 'cift', 'ozel'];
+// Sevgililer (cift) modu tam 2 kişiyle oynanır; diğer modlar config.minPlayers kişiyle.
+const COUPLE_MODE = 'cift';
+const COUPLE_PLAYERS = 2;
 const QUESTION_COUNTS = [10, 15, 20];
-const MAX_SEEN_FROM_CLIENT = 200;
+// Tarayıcılar her moddaki görülen soruları hatırlar (en fazla bu kadar, en yeniler).
+const MAX_SEEN_FROM_CLIENT = 400;
+const MAX_SEEN_TEXT_LENGTH = 200;
 const MAX_GROUP_HISTORY = 1000;
 
 const DEFAULTS = {
@@ -83,6 +88,19 @@ function cleanName(value) {
 const MAX_AVATAR_ID = 63;
 function cleanAvatar(value) {
   return Number.isInteger(value) && value >= 0 && value <= MAX_AVATAR_ID ? value : null;
+}
+
+// Oyuncunun tarayıcısının hatırladığı, daha önce gördüğü sorular: { mod: [soru, ...] }
+function cleanSeen(value) {
+  const seen = {};
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return seen;
+  for (const mode of MODES) {
+    if (mode === 'ozel' || !Array.isArray(value[mode])) continue;
+    seen[mode] = value[mode]
+      .slice(-MAX_SEEN_FROM_CLIENT)
+      .filter((question) => typeof question === 'string' && question.length <= MAX_SEEN_TEXT_LENGTH);
+  }
+  return seen;
 }
 
 function nameKey(name) {
@@ -188,7 +206,8 @@ function createGameServer(overrides = {}) {
       questionCounts: QUESTION_COUNTS,
       locked: room.locked,
       hostId: room.hostId,
-      minPlayers: config.minPlayers,
+      minPlayers: room.mode === COUPLE_MODE ? COUPLE_PLAYERS : config.minPlayers,
+      modeMaxPlayers: room.mode === COUPLE_MODE ? COUPLE_PLAYERS : null,
       maxPlayers: config.maxPlayers,
       round: room.round,
       totalRounds: room.deck.length,
@@ -214,11 +233,14 @@ function createGameServer(overrides = {}) {
       state.duel = room.duel;
       state.votedCount = room.lastVotedCount;
       state.results = room.results;
+      // Sevgililer modunda ikisi de aynı kişiyi seçtiyse "aynı fikirdesiniz" gösterilir.
+      if (room.mode === COUPLE_MODE) state.agreed = room.lastAgreed;
     }
     if (room.phase === 'finished') {
       // Ödüller en yüksek yüzdeden en düşüğe sıralanır.
       state.awards = [...room.awards].sort((a, b) => b.percent - a.percent);
       state.star = starOfTheGame(room.awards);
+      if (room.mode === COUPLE_MODE) state.match = room.match;
     }
     return state;
   }
@@ -237,12 +259,13 @@ function createGameServer(overrides = {}) {
     }
   }
 
-  function newPlayer(name, avatar) {
+  function newPlayer(name, avatar, seen) {
     return {
       id: crypto.randomUUID(),
       token: crypto.randomBytes(24).toString('hex'),
       name,
       avatar,
+      seen,
       connected: false,
       socketId: null,
       removalTimer: null,
@@ -269,6 +292,12 @@ function createGameServer(overrides = {}) {
     room.players.delete(player.id);
     if (room.players.size === 0) {
       deleteRoom(room);
+      return;
+    }
+
+    // Sevgililer modunda çiftten biri ayrılırsa oyun biter, herkes bekleme odasına döner.
+    if (room.mode === COUPLE_MODE && room.phase !== 'lobby' && room.couple?.includes(player.id)) {
+      resetToLobby(room);
       return;
     }
 
@@ -340,6 +369,11 @@ function createGameServer(overrides = {}) {
       .filter((player) => !room.duel || room.duel.includes(player.id));
     room.results = calculateResults(candidates, room.votes);
     room.lastVotedCount = room.votes.size;
+    room.lastAgreed = room.votes.size === COUPLE_PLAYERS && room.results[0]?.percent === 100;
+    if (room.mode === COUPLE_MODE) {
+      room.match.total += 1;
+      if (room.lastAgreed) room.match.agreed += 1;
+    }
     // Gizlilik: hesaplama biter bitmez kimin kime oy verdiği bilgisi silinir.
     room.votes = new Map();
     room.phase = 'results';
@@ -370,7 +404,10 @@ function createGameServer(overrides = {}) {
     room.round += 1;
     room.votes = new Map();
     room.results = null;
-    room.duel = room.mode === 'duello' ? pickDuel(room) : null;
+    // Sevgililer modunda da düellodaki gibi sadece çiftin iki kişisi seçilebilir.
+    if (room.mode === 'duello') room.duel = pickDuel(room);
+    else if (room.mode === COUPLE_MODE) room.duel = [...room.couple];
+    else room.duel = null;
     room.phase = 'question';
     const durationMs = config.questionSeconds * 1000;
     room.deadline = Date.now() + durationMs;
@@ -434,7 +471,7 @@ function createGameServer(overrides = {}) {
       }
       roomCreations.hit(socket.data.ip);
 
-      const player = newPlayer(name, cleanAvatar(data.avatar));
+      const player = newPlayer(name, cleanAvatar(data.avatar), cleanSeen(data.seen));
       const room = {
         code: generateCode(),
         phase: 'lobby',
@@ -450,6 +487,8 @@ function createGameServer(overrides = {}) {
         votes: new Map(),
         results: null,
         lastVotedCount: 0,
+        lastAgreed: false,
+        match: { agreed: 0, total: 0 },
         deadline: 0,
         duel: null,
         duelCounts: new Map(),
@@ -492,6 +531,7 @@ function createGameServer(overrides = {}) {
         // Düşen oyuncu aynı isimle geri dönüyor. Oyu gizli kalsın diye myVote gönderilmez.
         existing.token = crypto.randomBytes(24).toString('hex');
         existing.avatar = cleanAvatar(data.avatar) ?? existing.avatar;
+        if (data.seen) existing.seen = cleanSeen(data.seen);
         bindSocket(socket, room, existing);
         reply(sessionReply(room, existing));
         return broadcast(room);
@@ -501,7 +541,7 @@ function createGameServer(overrides = {}) {
       if (room.locked) return reply({ ok: false, error: 'Bu oda kilitli, yeni oyuncu alınmıyor.' });
       if (room.players.size >= config.maxPlayers) return reply({ ok: false, error: 'Bu oda dolu.' });
 
-      const player = newPlayer(name, cleanAvatar(data.avatar));
+      const player = newPlayer(name, cleanAvatar(data.avatar), cleanSeen(data.seen));
       room.players.set(player.id, player);
       bindSocket(socket, room, player);
       reply(sessionReply(room, player));
@@ -577,7 +617,11 @@ function createGameServer(overrides = {}) {
       if (!context) return reply({ ok: false, error: 'Oyunu sadece oda kurucusu başlatabilir.' });
       const { room } = context;
       if (room.phase !== 'lobby') return reply({ ok: false, error: 'Oyun zaten başladı.' });
-      if (connectedPlayers(room).length < config.minPlayers) {
+      const online = connectedPlayers(room).length;
+      if (room.mode === COUPLE_MODE && online !== COUPLE_PLAYERS) {
+        return reply({ ok: false, error: 'Sevgililer modu sadece 2 kişiyle oynanır.' });
+      }
+      if (room.mode !== COUPLE_MODE && online < config.minPlayers) {
         return reply({ ok: false, error: `Başlamak için en az ${config.minPlayers} kişi gerekiyor.` });
       }
       if (room.mode === 'ozel' && room.customQuestions.length < config.minCustomQuestions) {
@@ -587,16 +631,19 @@ function createGameServer(overrides = {}) {
         ? room.customQuestions.map((question) => question.text)
         : config.questionSets[room.mode];
 
-      // Görülen sorular üç yerden birleşir: bu oda, aynı isimlerle oynayan grup
-      // ve kurucunun tarayıcısının hatırladıkları (sunucu yeniden başlasa da kalır).
+      // Görülen sorular dört yerden birleşir: bu oda, aynı isimlerle oynayan grup,
+      // kurucunun ve odadaki herkesin tarayıcısının hatırladıkları. Tarayıcıdakiler
+      // sunucu uyuyup yeniden başlasa da kalır; böylece arka arkaya oyunlarda soru tekrar etmez.
       const seen = new Set(room.seen[room.mode] ?? []);
       const groupKey = room.mode === 'ozel' ? null : `${room.mode}|${connectedPlayers(room)
         .map((player) => nameKey(player.name)).sort().join('|')}`;
       for (const question of groupHistory.get(groupKey) ?? []) seen.add(question);
-      if (room.mode !== 'ozel' && Array.isArray(data.seen)) {
+      if (room.mode !== 'ozel') {
         const known = new Set(bank);
-        for (const question of data.seen.slice(0, MAX_SEEN_FROM_CLIENT)) {
-          if (known.has(question)) seen.add(question);
+        const lists = connectedPlayers(room).map((player) => player.seen?.[room.mode] ?? []);
+        if (Array.isArray(data.seen)) lists.push(data.seen.slice(-MAX_SEEN_FROM_CLIENT));
+        for (const list of lists) {
+          for (const question of list) if (known.has(question)) seen.add(question);
         }
       }
 
@@ -610,6 +657,8 @@ function createGameServer(overrides = {}) {
 
       room.round = 0;
       room.awards = [];
+      room.match = { agreed: 0, total: 0 };
+      room.couple = room.mode === COUPLE_MODE ? connectedPlayers(room).map((player) => player.id) : null;
       room.duelCounts = new Map();
       startQuestion(room);
       return reply({ ok: true });

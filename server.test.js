@@ -18,6 +18,7 @@ before(async () => {
       kaos: ['Kaos A', 'Kaos B', 'Kaos C'],
       ask: ['Aşk A', 'Aşk B', 'Aşk C', 'Aşk D', 'Aşk E', 'Aşk F'],
       duello: ['Düello A', 'Düello B', 'Düello C'],
+      cift: ['Çift A', 'Çift B', 'Çift C'],
     },
   });
   await new Promise((resolve) => game.httpServer.listen(0, resolve));
@@ -467,4 +468,54 @@ test('oyuncu karakterini seçer, değiştirir ve geçersiz karakter reddedilir',
   assert.equal((await send(guest, 'setAvatar', { avatar: 27 })).ok, true);
   await changed;
   assert.equal((await send(guest, 'setAvatar', { avatar: 999 })).ok, false);
+});
+
+test('odadaki herkesin tarayıcısının hatırladığı sorular tekrar gelmez', async () => {
+  const host = await client();
+  const created = await send(host, 'createRoom', { name: 'Mert' });
+  const guest = await client();
+  await send(guest, 'joinRoom', { code: created.code, name: 'Nil', seen: { ask: ['Aşk A', 'Aşk B', 'Aşk C'], normal: 'bozuk' } });
+  for (const name of ['Oya', 'Pelin']) {
+    const other = await client();
+    await send(other, 'joinRoom', { code: created.code, name, seen: { ask: ['Aşk D'] } });
+  }
+  await send(host, 'setMode', { mode: 'ask' });
+  const questionReady = waitForState(host, (state) => state.phase === 'question');
+  assert.equal((await send(host, 'startGame', { seen: [] })).ok, true);
+  const state = await questionReady;
+  assert.ok(['Aşk E', 'Aşk F'].includes(state.question), 'kurucu dışındakilerin gördüğü sorular da atlanmalı');
+});
+
+test('sevgililer modu sadece 2 kişiyle başlar ve uyum puanı gösterilir', async () => {
+  const { sockets, replies } = await fullRoom(['Rüya', 'Sarp', 'Tuna']);
+  await send(sockets[0], 'setMode', { mode: 'cift' });
+  const tooMany = await send(sockets[0], 'startGame');
+  assert.equal(tooMany.ok, false, '3 kişiyle sevgililer modu başlamamalı');
+  await send(sockets[2], 'leaveRoom');
+
+  const questionReady = waitForState(sockets[0], (state) => state.phase === 'question');
+  assert.equal((await send(sockets[0], 'startGame')).ok, true);
+  const question = await questionReady;
+  assert.equal(question.minPlayers, 2);
+  assert.equal(question.duel.length, 2, 'sadece çiftin iki kişisi seçilebilmeli');
+
+  // İkisi de Sarp'ı seçer: aynı fikirdeler.
+  const sarp = replies[1].playerId;
+  const results = waitForState(sockets[0], (state) => state.phase === 'results');
+  await send(sockets[0], 'vote', { targetId: sarp });
+  await send(sockets[1], 'vote', { targetId: sarp });
+  assert.equal((await results).agreed, true);
+
+  // İkinci soruda farklı kişileri seçerler.
+  const second = waitForState(sockets[0], (state) => state.phase === 'question' && state.round === 2);
+  await send(sockets[0], 'nextQuestion');
+  await second;
+  const secondResults = waitForState(sockets[0], (state) => state.phase === 'results' && state.round === 2);
+  await send(sockets[0], 'vote', { targetId: replies[0].playerId });
+  await send(sockets[1], 'vote', { targetId: sarp });
+  assert.equal((await secondResults).agreed, false);
+
+  const finished = waitForState(sockets[0], (state) => state.phase === 'finished');
+  await send(sockets[0], 'nextQuestion');
+  assert.deepEqual((await finished).match, { agreed: 1, total: 2 });
 });

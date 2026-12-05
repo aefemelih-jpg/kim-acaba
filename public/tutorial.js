@@ -25,7 +25,7 @@
     },
     {
       title: '1. Oda kur ya da katıl',
-      text: 'Biriniz <b>“Oda kur”</b>a basar, ekranda <b>4 haneli bir kod</b> çıkar. Diğerleri <b>“Odaya katıl”</b>dan bu kodu yazar ya da gelen davet linkine tıklar. Oynamak için <b>en az 4 kişi</b> gerekir.',
+      text: 'Biriniz <b>“Oda kur”</b>a basar, ekranda <b>4 haneli bir kod</b> çıkar. Diğerleri <b>“Odaya katıl”</b>dan bu kodu yazar ya da gelen davet linkine tıklar. Oynamak için <b>en az 4 kişi</b> gerekir (💞 Sevgililer modu 2 kişiyle oynanır).',
       scene: () => `
         <div class="tut-room">
           <div class="tut-mini-card">
@@ -47,7 +47,8 @@
           <span class="tut-mode"><i>⚔️</i>Düello</span>
           <span class="tut-mode"><i>💋</i>Aşk &amp; Flört</span>
           <span class="tut-mode"><i>🔥</i>Kaos</span>
-          <span class="tut-mode wide"><i>✍️</i>Kendi Soruların</span>
+          <span class="tut-mode"><i>💞</i>Sevgililer</span>
+          <span class="tut-mode"><i>✍️</i>Kendi Soruların</span>
         </div>`,
     },
     {

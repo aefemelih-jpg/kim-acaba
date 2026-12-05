@@ -5,6 +5,24 @@ Canlı site: https://kim-acaba.onrender.com
 
 ---
 
+## 05.12.2026 – 💞 Sevgililer modu ve soru tekrarı düzeltmesi
+
+**Sevgililer modu (yeni)**
+- 2 kişilik yeni mod: "İlişkinizde kim ne yapar?" Odada 2'den fazla kişi varsa oyun başlamıyor.
+- 152 soru: "Kim daha kıskanç?", "Kumanda kimin elinde daha çok durur?", "İlk adımı kim attı?" gibi.
+- Her soruda sadece çiftin iki kişisi seçilebiliyor; ikisi yan yana, aralarında 💞 var.
+- İkisi aynı kişiyi seçerse "İkiniz de aynı kişiyi seçtiniz 💞", farklı seçerse "Bu soruda farklı düşündünüz 😅" yazıyor.
+- Oyun sonunda uyum puanı gösteriliyor (ör. 7/10) ve puana göre bir yorum çıkıyor.
+- Çiftten biri oyundan çıkarsa oyun bitiyor, bekleme odasına dönülüyor.
+- "Nasıl oynanır?" rehberine Sevgililer modu eklendi.
+
+**Soruların tekrar etmemesi**
+- Sunucu uyuyup uyanınca (ücretsiz planda 15 dakika sonra) hafızası siliniyordu ve telefonlar sadece son 40 soruyu hatırlıyordu; bu yüzden birkaç oyundan sonra sorular tekrar edebiliyordu.
+- Artık her telefon o moddaki bütün görülen soruları hatırlıyor ve oyun başlarken odadaki herkesin gördüğü sorular atlanıyor (sadece kurucunun değil).
+- Kontrol: her modda arka arkaya 6 oyun (120 soru), araya sunucu yeniden başlatması girse bile hiç tekrar çıkmadı.
+
+---
+
 ## 05.12.2026 – Soru sayısı 4 katına çıktı
 
 **Yeni soru sayıları (eski → yeni)**

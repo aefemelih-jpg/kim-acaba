@@ -3,8 +3,8 @@
   const $ = (id) => document.getElementById(id);
   const screens = ['home', 'lobby', 'question', 'results', 'finished'];
   const SEEN_KEY = 'kim-acaba-gorulen-sorular';
-  const SEEN_LIMIT = 40;
-  const MODE_LABELS = { normal: 'Normal', kaos: 'Kaos', ask: 'Aşk & Flört', duello: 'Düello', ozel: 'Özel' };
+  const SEEN_LIMIT = 400; // Bir moddaki bütün soruları hatırlayacak kadar.
+  const MODE_LABELS = { normal: 'Normal', kaos: 'Kaos', ask: 'Aşk & Flört', duello: 'Düello', cift: 'Sevgililer', ozel: 'Özel' };
   const AWARD_EMOJIS = ['🏆', '🥇', '🎖️', '🌟', '🔥', '💎', '🎯', '🚀', '🎉', '👀'];
 
   // Oyuncunun seçtiği karakter çizilir; seçmemişse isminden sabit bir karakter üretilir.
@@ -226,6 +226,7 @@
 
     const online = state.players.filter((player) => player.connected).length;
     const missing = Math.max(0, state.minPlayers - online);
+    const extra = state.modeMaxPlayers ? Math.max(0, online - state.modeMaxPlayers) : 0;
     const start = $('start-button');
     renderModes();
 
@@ -233,9 +234,10 @@
       ? Math.max(0, state.minCustomQuestions - state.customQuestions.length)
       : 0;
     start.hidden = !isHost();
-    start.disabled = missing > 0 || missingQuestions > 0;
+    start.disabled = missing > 0 || extra > 0 || missingQuestions > 0;
 
-    if (missing > 0) $('lobby-status').textContent = `Başlamak için ${missing} kişi daha gerekiyor.`;
+    if (extra > 0) $('lobby-status').textContent = `Sevgililer modu 2 kişiyle oynanır. Odada ${online} kişi var.`;
+    else if (missing > 0) $('lobby-status').textContent = `Başlamak için ${missing} kişi daha gerekiyor.`;
     else if (missingQuestions > 0) $('lobby-status').textContent = `Başlamak için ${missingQuestions} soru daha ekleyin.`;
     else if (isHost()) $('lobby-status').textContent = 'Herkes hazırsa oyunu başlatabilirsin.';
     else $('lobby-status').textContent = 'Oda kurucusunun başlatması bekleniyor.';
@@ -304,8 +306,9 @@
       });
       if (state.duel && buttons.length === 2) {
         const vs = document.createElement('span');
-        vs.className = 'vs';
-        vs.textContent = 'VS';
+        // Sevgililer modunda iki kişinin arasında VS yerine kalp durur.
+        vs.className = state.mode === 'cift' ? 'vs heart' : 'vs';
+        vs.textContent = state.mode === 'cift' ? '💞' : 'VS';
         container.replaceChildren(buttons[0], vs, buttons[1]);
       } else {
         container.replaceChildren(...buttons);
@@ -365,9 +368,15 @@
       return item;
     }));
 
-    $('results-summary').textContent = state.votedCount === 0
-      ? 'Bu soruda kimse oy vermedi.'
-      : `${state.votedCount} kişi oy verdi. Kimin kimi seçtiği gizli.`;
+    if (state.mode === 'cift') {
+      $('results-summary').textContent = state.agreed
+        ? 'İkiniz de aynı kişiyi seçtiniz 💞'
+        : (state.votedCount < 2 ? 'İkinizden biri oy vermedi.' : 'Bu soruda farklı düşündünüz 😅');
+    } else {
+      $('results-summary').textContent = state.votedCount === 0
+        ? 'Bu soruda kimse oy vermedi.'
+        : `${state.votedCount} kişi oy verdi. Kimin kimi seçtiği gizli.`;
+    }
 
     const next = $('next-button');
     next.hidden = !isHost();
@@ -382,6 +391,17 @@
     if (star) {
       $('star-name').textContent = star.names.join(' & ');
       $('star-detail').textContent = `${star.wins} soruda zirvede`;
+    }
+
+    // Sevgililer modunda kaç soruda aynı kişiyi seçtikleri gösterilir.
+    const match = state.match;
+    $('match-card').hidden = !match;
+    if (match) {
+      const ratio = match.total ? match.agreed / match.total : 0;
+      $('match-score').textContent = `${match.agreed}/${match.total}`;
+      $('match-text').textContent = ratio >= 0.8 ? 'Birbirinizi çok iyi tanıyorsunuz! 😍'
+        : ratio >= 0.5 ? 'Fena değil, ama konuşacak şeyleriniz var 😄'
+          : 'Bu ilişkide büyük tartışmalar var gibi 😅';
     }
 
     $('awards-empty').hidden = awards.length > 0;
@@ -474,7 +494,7 @@
     const name = input.value.trim();
     if (!name) return showFieldError(input, 'create-name-error', 'Önce adını yaz.');
     rememberName(name);
-    const reply = await request('createRoom', { name, avatar: myCharacter });
+    const reply = await request('createRoom', { name, avatar: myCharacter, seen: readSeen() });
     if (reply.ok) applySession(reply);
   });
 
@@ -487,7 +507,7 @@
     if (code.length !== 4) return showFieldError(codeInput, 'code-error', 'Oda kodu 4 haneli olmalı.');
     if (!name) return showFieldError(nameInput, 'join-name-error', 'Adını yazmayı unuttun! Arkadaşların seni bu isimle görecek.');
     rememberName(name);
-    const reply = await request('joinRoom', { name, code, avatar: myCharacter });
+    const reply = await request('joinRoom', { name, code, avatar: myCharacter, seen: readSeen() });
     if (reply.ok) applySession(reply);
   });
 
