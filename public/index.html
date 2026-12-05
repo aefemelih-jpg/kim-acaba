@@ -48,11 +48,6 @@
         <div class="logo-mark" aria-hidden="true">?</div>
         <h1 class="title">Kim <span class="accent">Acaba?</span></h1>
         <p class="subtitle">Arkadaşlarınla oyna, gruptaki gerçekleri öğren.<br>Kim kime oy verdi? O sır bizde.</p>
-        <ul class="feature-row" aria-label="Özellikler">
-          <li>🔒 Oylar gizli</li>
-          <li>⚡ Kurulum yok</li>
-          <li>👥 4-12 kişi</li>
-        </ul>
       </header>
 
       <div class="card stack">
@@ -98,6 +93,7 @@
           <p class="hint centered">Odayı kurunca arkadaşlarına göndereceğin bir kod çıkacak.</p>
         </form>
       </div>
+      <button class="link-button" type="button" data-tutorial>❓ Nasıl oynanır?</button>
     </section>
 
     <!-- Bekleme odası -->
@@ -286,6 +282,28 @@
           <span class="character-edit">Değiştir</span>
         </button>
       </div>
+      <div class="setting">
+        <h3>Yardım</h3>
+        <button class="button secondary" type="button" data-tutorial>❓ Nasıl oynanır?</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Nasıl oynanır? rehberi -->
+  <div id="tutorial" class="modal" role="dialog" aria-modal="true" aria-labelledby="tutorial-title" hidden>
+    <div class="modal-card sheet tutorial-card">
+      <div class="sheet-head">
+        <span class="tut-badge">Nasıl oynanır?</span>
+        <button class="close-button" type="button" data-close aria-label="Rehberi kapat">✕</button>
+      </div>
+      <div id="tutorial-scene" class="tut-scene"></div>
+      <h2 id="tutorial-title" class="tut-title"></h2>
+      <p id="tutorial-text" class="tut-text"></p>
+      <div id="tutorial-dots" class="tut-dots"></div>
+      <div class="modal-actions">
+        <button id="tutorial-back" class="button secondary" type="button">Geri</button>
+        <button id="tutorial-next" class="button primary" type="button">İleri</button>
+      </div>
     </div>
   </div>
 
@@ -314,5 +332,6 @@
   <script src="/socket.io/socket.io.js"></script>
   <script src="avatar.js"></script>
   <script src="client.js"></script>
+  <script src="tutorial.js"></script>
 </body>
 </html>

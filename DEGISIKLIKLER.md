@@ -5,6 +5,21 @@ Canlı site: https://kim-acaba.onrender.com
 
 ---
 
+## 05.12.2026 – "Nasıl oynanır?" rehberi
+
+**Rehber**
+- Oyunu adım adım anlatan, resimli bir "Nasıl oynanır?" rehberi eklendi (6 adım):
+  Kim Acaba? nedir → Oda kur ya da katıl → Karakterini ve modu seç → Soru gelince birini seç → Sonuçlara bak → Ödül töreni.
+- Her adımda oyundaki ekranların küçük, hareketli bir resmi var.
+- Adımlar arasında İleri / Geri düğmeleriyle, noktalara tıklayarak ya da telefonda parmakla kaydırarak geçiliyor.
+- Siteye ilk kez girene kendiliğinden açılıyor; ikinci girişte ve daha önce oynamış olanlara açılmıyor.
+- Tekrar görmek isteyen giriş ekranının altındaki "❓ Nasıl oynanır?" düğmesinden ya da Ayarlar'dan açabiliyor.
+
+**Giriş ekranı**
+- Başlığın altındaki "🔒 Oylar gizli", "⚡ Kurulum yok", "👥 4-12 kişi" etiketleri kaldırıldı.
+
+---
+
 ## 05.12.2026 – Gece modu, Ayarlar ve karakter seçimi
 
 **Ayarlar (sağ üstteki ⚙️ düğmesi)**

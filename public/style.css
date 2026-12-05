@@ -157,16 +157,6 @@ h1, h2, p { margin: 0; }
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 12' preserveAspectRatio='none'%3E%3Cpath d='M2 8 Q 15 2 28 7 T 54 7 T 80 6 T 98 5' fill='none' stroke='%23ffc845' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat center / 100% 100%;
 }
 .subtitle { color: var(--muted); font-size: 1rem; max-width: 34ch; }
-.feature-row { list-style: none; margin: 2px 0 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.feature-row li {
-  padding: 5px 12px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--muted);
-  font-size: 0.82rem;
-  font-weight: 600;
-}
 
 /* Form */
 .field { display: flex; flex-direction: column; gap: 8px; font-size: 0.9rem; font-weight: 700; }
@@ -755,3 +745,112 @@ input.invalid:focus { box-shadow: 0 0 0 4px var(--danger-ring); }
   background: var(--surface);
   border-top: 1px solid var(--line);
 }
+
+/* Nasıl oynanır? düğmesi (giriş ekranı) */
+.link-button {
+  align-self: center;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--accent-text);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.link-button:hover { background: var(--accent-soft); }
+.link-button:focus-visible { outline: 3px solid var(--accent-mid); outline-offset: 2px; }
+
+/* Rehber penceresi */
+.tutorial-card { width: min(100%, 420px); max-height: calc(100dvh - 32px); overflow-y: auto; gap: 12px; }
+.tut-badge { padding: 5px 12px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); font-size: 0.8rem; font-weight: 800; }
+.tut-scene {
+  display: grid;
+  place-items: center;
+  height: 230px;
+  padding: 16px;
+  border-radius: 20px;
+  background: var(--surface-soft);
+  border: 1px solid var(--line);
+  overflow: hidden;
+  touch-action: pan-y;
+}
+.tut-scene > * { animation: enter 0.35s ease-out; }
+.tut-title { font-family: var(--display); font-size: 1.45rem; font-weight: 700; text-align: center; }
+.tut-text { color: var(--muted); font-size: 0.98rem; line-height: 1.5; text-align: center; min-height: 6em; }
+.tut-text b { color: var(--text); }
+.tut-dots { display: flex; justify-content: center; gap: 7px; }
+.tut-dots .dot { width: 9px; height: 9px; padding: 0; border: 0; border-radius: 999px; background: var(--line); cursor: pointer; transition: width 0.2s ease, background-color 0.2s ease; }
+.tut-dots .dot.active { width: 26px; background: var(--accent); }
+.tutorial-card .modal-actions { margin-top: 2px; }
+
+.tut-scene .avatar { width: 40px; height: 40px; box-shadow: 0 0 0 2.5px var(--surface); }
+.tut-scene .avatar.big { width: 62px; height: 62px; }
+.tut-pop { animation: pop 0.45s cubic-bezier(0.3, 1.5, 0.6, 1) backwards; }
+.tut-pop:nth-child(2) { animation-delay: 0.15s; }
+.tut-pop:nth-child(3) { animation-delay: 0.3s; }
+.tut-pop:nth-child(4) { animation-delay: 0.45s; }
+@keyframes pop { from { opacity: 0; transform: scale(0.3); } }
+.tut-eyebrow { color: var(--muted); font-size: 0.66rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; }
+.tut-chip { padding: 6px 12px; border-radius: 12px; font-size: 0.78rem; font-weight: 800; }
+.tut-chip.primary { background: var(--accent); color: #fff; box-shadow: 0 3px 0 var(--accent-dark); }
+
+/* 0: Tanıtım */
+.tut-intro { position: relative; display: grid; place-items: center; width: 190px; height: 190px; }
+.tut-ring { position: absolute; inset: 0; }
+.tut-ring .avatar { position: absolute; width: 56px; height: 56px; }
+.tut-ring .avatar:nth-child(1) { top: 0; left: 67px; }
+.tut-ring .avatar:nth-child(2) { top: 67px; right: 0; }
+.tut-ring .avatar:nth-child(3) { bottom: 0; left: 67px; }
+.tut-ring .avatar:nth-child(4) { top: 67px; left: 0; }
+.tut-logo { width: 58px; height: 58px; font-size: 2rem; }
+
+/* 1: Oda */
+.tut-room { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.tut-mini-card { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 18px 14px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.tut-code { font-family: var(--display); color: var(--accent); font-size: 2.3rem; line-height: 1.1; letter-spacing: 0.15em; margin-right: -0.15em; margin-bottom: 6px; }
+.tut-row { display: flex; gap: 8px; }
+
+/* 2: Modlar */
+.tut-modes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; width: 100%; max-width: 290px; position: relative; }
+.tut-mode { display: flex; align-items: center; gap: 8px; padding: 9px 11px; border-radius: 13px; background: var(--surface); border: 1.5px solid var(--line); font-size: 0.85rem; font-weight: 800; }
+.tut-mode i { font-style: normal; font-size: 1.15rem; }
+.tut-mode.wide { grid-column: 1 / -1; }
+.tut-mode.selected { border-color: var(--accent); background: var(--accent-soft); animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 5px var(--accent-soft); } }
+
+/* 3: Soru */
+.tut-question { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 300px; }
+.tut-timer { height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.tut-timer span { display: block; height: 100%; background: var(--accent); border-radius: inherit; transform-origin: left; animation: countdown 6s linear infinite; }
+@keyframes countdown { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.tut-q { padding: 10px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); font-weight: 900; font-size: 0.98rem; text-align: center; }
+.tut-options { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.tut-option { position: relative; display: flex; align-items: center; gap: 7px; padding: 5px 8px; border-radius: 12px; background: var(--surface); border: 1.5px solid var(--line); font-size: 0.82rem; font-weight: 800; }
+.tut-option .avatar { width: 30px; height: 30px; box-shadow: none; }
+.tut-option.selected { border-color: var(--accent); background: var(--accent-soft); animation: tap 2.4s ease-in-out infinite; }
+.tut-option em { position: absolute; right: 7px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); color: #fff; font-style: normal; font-size: 0.65rem; }
+@keyframes tap { 0%, 30% { transform: scale(1); } 38% { transform: scale(0.94); } 46%, 100% { transform: scale(1); } }
+.tut-secret { align-self: center; padding: 3px 10px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); color: var(--muted); font-size: 0.72rem; font-weight: 800; }
+
+/* 4: Sonuçlar */
+.tut-results { display: flex; flex-direction: column; gap: 7px; width: 100%; max-width: 290px; }
+.tut-bar { position: relative; overflow: hidden; display: flex; align-items: center; gap: 9px; padding: 6px 12px 6px 8px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); font-size: 0.9rem; }
+.tut-bar::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--w); background: var(--surface-soft); animation: grow 1s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.tut-bar.top { border-color: var(--accent-mid); }
+.tut-bar.top::before { background: var(--accent-soft); }
+.tut-bar > * { position: relative; }
+.tut-bar .avatar { width: 32px; height: 32px; box-shadow: none; }
+.tut-bar b { flex: 1; }
+.tut-bar em { font-style: normal; font-weight: 900; }
+.tut-bar.top em { color: var(--accent-text); }
+
+/* 5: Ödüller */
+.tut-awards { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; max-width: 270px; }
+.tut-star { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; padding: 12px; border-radius: 18px; background: var(--gold-soft); border: 1.5px solid var(--gold-line); }
+.tut-star b { font-size: 1.15rem; font-weight: 900; }
+.tut-crown { position: absolute; top: -4px; font-size: 1.3rem; animation: wiggle 2.5s ease-in-out infinite; z-index: 1; }
+.tut-award { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); font-size: 0.85rem; font-weight: 800; }
+.tut-award span { flex: 1; }
+.tut-award em { font-style: normal; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); font-size: 0.75rem; font-weight: 900; }
