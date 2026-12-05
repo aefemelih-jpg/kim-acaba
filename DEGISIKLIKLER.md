@@ -5,6 +5,11 @@ Canlı site: https://kim-acaba.onrender.com
 
 ---
 
+## 05.12.2026 – İki kişilik modlarda gereksiz cümle kaldırıldı
+
+- Düello, Sevgililer ve Dostluk modlarında oyun sonundaki "Oylar gizli kaldı. Kim kimi seçti, hiç kimse bilmiyor." cümlesi artık çıkmıyor (iki kişi oynarken anlamsızdı).
+- Kalabalık modlarda bu cümle aynen duruyor.
+
 ## 05.12.2026 – 3 yeni mod: Dostluk, Ben Hiç, Bu mu O mu?
 
 **🤝 Dostluk (yeni, 2 kişilik, 259 soru)**

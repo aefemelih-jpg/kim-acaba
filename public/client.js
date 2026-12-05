@@ -510,6 +510,9 @@
           : (friends ? 'Bu dostluk biraz daha mesai istiyor 😅' : 'Bu ilişkide büyük tartışmalar var gibi 😅');
     }
 
+    // İki kişilik modlarda (Düello, Sevgililer, Dostluk) "oylar gizli" cümlesi anlamsız.
+    $('finish-secret').hidden = ['duello', 'cift', 'dostluk'].includes(state.mode);
+
     $('awards-empty').hidden = awards.length > 0;
     $('awards-empty').textContent = PAIR_ICONS[state.mode]
       ? 'Hiçbir soruda aynı kişiyi seçmediniz 😅'
