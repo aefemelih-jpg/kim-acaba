@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const { after, before, test } = require('node:test');
 const { io: connect } = require('socket.io-client');
-const { calculateResults, cleanName, createGameServer } = require('./server');
+const { calculateResults, cleanName, createGameServer, questionId } = require('./server');
 
 let game;
 let url;
@@ -487,6 +487,29 @@ test('odadaki herkesin tarayıcısının hatırladığı sorular tekrar gelmez',
   assert.equal((await send(host, 'startGame', { seen: [] })).ok, true);
   const state = await questionReady;
   assert.ok(['Aşk E', 'Aşk F'].includes(state.question), 'kurucu dışındakilerin gördüğü sorular da atlanmalı');
+});
+
+test('çok oynamış bir tarayıcının uzun soru listesi bağlantıyı koparmaz (kısa kimliklerle)', async () => {
+  // Gerçek boyut: her modda 400 görülen soru kimliği. Eskiden tam metinler gönderiliyordu
+  // ve mesaj sınırını aşınca "Sunucuya ulaşılamadı" hatası çıkıyordu.
+  const big = {};
+  for (const mode of ['normal', 'kaos', 'ask', 'duello', 'cift', 'dostluk', 'benhic', 'bumu']) {
+    big[mode] = Array.from({ length: 400 }, (_, index) => questionId(`${mode} sorusu numara ${index}`));
+  }
+  big.ask.push(questionId('Aşk A'), questionId('Aşk B'), questionId('Aşk C'), questionId('Aşk D'));
+  const host = await client();
+  const created = await send(host, 'createRoom', { name: 'Yiğit', seen: big });
+  assert.equal(created.ok, true, 'uzun listeyle oda kurulabilmeli');
+  for (const name of ['Zeyno', 'Ali', 'Defne']) {
+    const other = await client();
+    assert.equal((await send(other, 'joinRoom', { code: created.code, name, seen: big })).ok, true);
+  }
+  await send(host, 'setMode', { mode: 'ask' });
+  const questionReady = waitForState(host, (state) => state.phase === 'question');
+  const started = await send(host, 'startGame', { seen: big.ask });
+  assert.equal(started.ok, true, started.error);
+  const state = await questionReady;
+  assert.ok(['Aşk E', 'Aşk F'].includes(state.question), 'kimlikle gönderilen görülmüş sorular atlanmalı');
 });
 
 test('sevgililer modu sadece 2 kişiyle başlar ve uyum puanı gösterilir', async () => {

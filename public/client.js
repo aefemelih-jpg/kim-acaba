@@ -45,6 +45,27 @@
     }
   }
 
+  // Sunucuya tam metin yerine kısa kimlik gönderilir (sunucudaki questionId ile aynı).
+  function questionId(text) {
+    let hash = 0x811c9dc5;
+    for (const char of text) {
+      hash ^= char.codePointAt(0);
+      hash = Math.imul(hash, 0x01000193) >>> 0;
+    }
+    return hash.toString(36);
+  }
+
+  function seenIds(list) {
+    return Array.isArray(list) ? list.filter((item) => typeof item === 'string').map(questionId) : [];
+  }
+
+  function seenForServer() {
+    const seen = readSeen();
+    const result = {};
+    for (const [mode, list] of Object.entries(seen)) result[mode] = seenIds(list);
+    return result;
+  }
+
   function rememberQuestion(mode, question) {
     if (mode === 'ozel') return;
     try {
@@ -613,7 +634,7 @@
     const name = input.value.trim();
     if (!name) return showFieldError(input, 'create-name-error', 'Önce adını yaz.');
     rememberName(name);
-    const reply = await request('createRoom', { name, avatar: myCharacter, seen: readSeen() });
+    const reply = await request('createRoom', { name, avatar: myCharacter, seen: seenForServer() });
     if (reply.ok) applySession(reply);
   });
 
@@ -626,7 +647,7 @@
     if (code.length !== 4) return showFieldError(codeInput, 'code-error', 'Oda kodu 4 haneli olmalı.');
     if (!name) return showFieldError(nameInput, 'join-name-error', 'Adını yazmayı unuttun! Arkadaşların seni bu isimle görecek.');
     rememberName(name);
-    const reply = await request('joinRoom', { name, code, avatar: myCharacter, seen: readSeen() });
+    const reply = await request('joinRoom', { name, code, avatar: myCharacter, seen: seenForServer() });
     if (reply.ok) applySession(reply);
   });
 
@@ -671,7 +692,7 @@
   });
 
   $('start-button').addEventListener('click', () => {
-    request('startGame', { seen: readSeen()[state.mode] ?? [] });
+    request('startGame', { seen: seenIds(readSeen()[state.mode]) });
   });
 
   // --- Davet ---

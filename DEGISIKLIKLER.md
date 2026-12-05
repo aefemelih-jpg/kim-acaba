@@ -5,6 +5,12 @@ Canlı site: https://kim-acaba.onrender.com
 
 ---
 
+## 06.12.2026 – "Sunucuya ulaşılamadı" hatası düzeltildi
+
+- Çok oynayan telefonlarda "Oda kur" ya da "Odaya katıl" deyince çıkan "Sunucuya ulaşılamadı" hatası düzeltildi.
+- Sebep: Oyun, soruların tekrar gelmemesi için görülen soruları tam metinleriyle gönderiyordu; liste büyüyünce sunucunun sınırını aşıyordu. Artık her soru için kısa bir kimlik gönderiliyor (yaklaşık 8 kat daha küçük).
+- Soruların tekrar gelmemesi aynen çalışmaya devam ediyor.
+
 ## 06.12.2026 – Yeni ad: Acaba Kim? + Gizlilik ve KVKK sayfası
 
 - Oyunun adı "Kim Acaba?" yerine "Acaba Kim?" oldu: ana sayfa başlığı, sekme adı, "Nasıl oynanır?" rehberi, davet mesajı ve WhatsApp önizleme resmi yenilendi.

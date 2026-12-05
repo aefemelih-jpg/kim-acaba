@@ -120,7 +120,18 @@ function cleanAvatar(value) {
   return Number.isInteger(value) && value >= 0 && value <= MAX_AVATAR_ID ? value : null;
 }
 
-// Oyuncunun tarayıcısının hatırladığı, daha önce gördüğü sorular: { mod: [soru, ...] }
+// Sorunun kısa kimliği (FNV-1a özeti). Tarayıcı gördüğü soruları sunucuya bu kısa
+// kimliklerle gönderir; tam metinler çok oyun oynayan birinde mesaj sınırını aşıyordu.
+function questionId(text) {
+  let hash = 0x811c9dc5;
+  for (const char of text) {
+    hash ^= char.codePointAt(0);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash.toString(36);
+}
+
+// Oyuncunun tarayıcısının hatırladığı, daha önce gördüğü sorular: { mod: [kimlik ya da soru, ...] }
 function cleanSeen(value) {
   const seen = {};
   if (!value || typeof value !== 'object' || Array.isArray(value)) return seen;
@@ -218,7 +229,7 @@ function createGameServer(overrides = {}) {
   app.use(express.static(path.join(__dirname, 'public'), { index: false }));
 
   const httpServer = http.createServer(app);
-  const io = new Server(httpServer, { maxHttpBufferSize: 10_000 });
+  const io = new Server(httpServer, { maxHttpBufferSize: 64_000 });
   const rooms = new Map();
   // Aynı isimlerle tekrar oynayan grup aynı soruları görmesin diye mod + isimler başına hafıza.
   const groupHistory = new Map();
@@ -710,11 +721,16 @@ function createGameServer(overrides = {}) {
         .map((player) => nameKey(player.name)).sort().join('|')}`;
       for (const question of groupHistory.get(groupKey) ?? []) seen.add(question);
       if (room.mode !== 'ozel') {
-        const known = new Set(bank);
+        // Listeler soru kimliği (yeni tarayıcılar) ya da tam metin (eski sürüm) içerebilir.
+        const known = new Map();
+        for (const question of bank) {
+          known.set(question, question);
+          known.set(questionId(question), question);
+        }
         const lists = connectedPlayers(room).map((player) => player.seen?.[room.mode] ?? []);
         if (Array.isArray(data.seen)) lists.push(data.seen.slice(-MAX_SEEN_FROM_CLIENT));
         for (const list of lists) {
-          for (const question of list) if (known.has(question)) seen.add(question);
+          for (const item of list) if (known.has(item)) seen.add(known.get(item));
         }
       }
 
@@ -883,4 +899,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { createGameServer, calculateResults, cleanName };
+module.exports = { createGameServer, calculateResults, cleanName, questionId };
