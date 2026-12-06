@@ -455,6 +455,8 @@ test('ana sayfa ve istemci kütüphanesi sunulur', async () => {
   assert.ok(!html.includes('__SITE_URL__'));
   assert.equal((await fetch(`${url}/onizleme.png`)).status, 200);
   assert.equal((await fetch(`${url}/socket.io/socket.io.js`)).status, 200);
+  assert.match(await (await fetch(`${url}/robots.txt`)).text(), /Sitemap: https:\/\/acabakim\.com\/sitemap\.xml/);
+  assert.match(await (await fetch(`${url}/sitemap.xml`)).text(), /<loc>https:\/\/acabakim\.com\/<\/loc>/);
 });
 
 test('eski Render adresinden açılınca önizleme ve asıl adres acabakim.com olur', async () => {

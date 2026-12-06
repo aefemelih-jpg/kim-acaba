@@ -5,6 +5,11 @@ Canlı site: https://acabakim.com (eski adres https://kim-acaba.onrender.com da 
 
 ---
 
+## 06.12.2026 – Google için site haritası
+
+- Site Google Search Console'a eklendi (acabakim.com sahipliği doğrulandı).
+- Google'ın siteyi daha kolay bulması için site haritası (sitemap.xml) ve robots.txt eklendi: ana sayfa ve Gizlilik sayfası.
+
 ## 06.12.2026 – Ziyaret istatistikleri (Cloudflare Web Analytics)
 
 - Siteye kaç kişinin girdiğini görmek için Cloudflare Web Analytics eklendi (ana sayfa ve Gizlilik sayfası). Çerez kullanmaz, kimseyi tanımlamaz; istatistikler Cloudflare panelinden görülür.
