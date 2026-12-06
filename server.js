@@ -213,6 +213,8 @@ function starOfTheGame(awards) {
   };
 }
 
+const MAIN_SITE_URL = 'https://acabakim.com';
+
 function createGameServer(overrides = {}) {
   const config = { ...DEFAULTS, ...overrides };
   const app = express();
@@ -224,7 +226,9 @@ function createGameServer(overrides = {}) {
   const indexTemplate = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8');
   app.get(['/', '/index.html'], (req, res) => {
     const host = /^[a-z0-9.:-]+$/i.test(req.get('host') ?? '') ? req.get('host') : 'localhost';
-    res.type('html').send(indexTemplate.replaceAll('__SITE_URL__', `${req.protocol}://${host}`));
+    // Eski Render adresinden (kim-acaba.onrender.com) gelenler de paylaşımlarda asıl alan adını görsün.
+    const siteUrl = host.endsWith('.onrender.com') ? MAIN_SITE_URL : `${req.protocol}://${host}`;
+    res.type('html').send(indexTemplate.replaceAll('__SITE_URL__', siteUrl));
   });
   app.use(express.static(path.join(__dirname, 'public'), { index: false }));
 

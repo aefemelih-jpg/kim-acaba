@@ -696,7 +696,9 @@
   });
 
   // --- Davet ---
-  const inviteLink = () => `${location.origin}/?kod=${state.code}`;
+  // Eski Render adresinden açanların davet linki de asıl alan adıyla gitsin.
+  const siteOrigin = location.hostname.endsWith('.onrender.com') ? 'https://acabakim.com' : location.origin;
+  const inviteLink = () => `${siteOrigin}/?kod=${state.code}`;
   const inviteText = () => `Acaba Kim? oynuyoruz! 🤔 Oda kodu: ${state.code}. Bu linke tıklayıp katıl:`;
 
   $('invite-button').addEventListener('click', async () => {

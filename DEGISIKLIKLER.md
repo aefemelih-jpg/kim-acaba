@@ -1,9 +1,15 @@
 # Değişiklik Günlüğü – Acaba Kim? (eski adı: Kim Acaba?)
 
 Sitede yapılan her değişiklik burada, en yenisi en üstte olacak şekilde tarihiyle yazılır.
-Canlı site: https://kim-acaba.onrender.com
+Canlı site: https://acabakim.com (eski adres https://kim-acaba.onrender.com da çalışmaya devam ediyor)
 
 ---
+
+## 06.12.2026 – Yeni alan adı: acabakim.com
+
+- Oyun artık **https://acabakim.com** adresinde (www.acabakim.com da buraya yönlendiriyor). Kilit işaretli güvenli bağlantı var.
+- Eski adres (kim-acaba.onrender.com) çalışmaya devam ediyor; ama oradan açılsa bile davet linkleri ve WhatsApp önizlemesi artık acabakim.com adresini gösteriyor.
+- Google'a sitenin asıl adresinin acabakim.com olduğu bildirildi.
 
 ## 06.12.2026 – "Sunucuya ulaşılamadı" hatası düzeltildi
 

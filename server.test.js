@@ -457,6 +457,20 @@ test('ana sayfa ve istemci kütüphanesi sunulur', async () => {
   assert.equal((await fetch(`${url}/socket.io/socket.io.js`)).status, 200);
 });
 
+test('eski Render adresinden açılınca önizleme ve asıl adres acabakim.com olur', async () => {
+  const html = await new Promise((resolve, reject) => {
+    const req = require('node:http').get(url, { headers: { host: 'kim-acaba.onrender.com' } }, (res) => {
+      let body = '';
+      res.on('data', (chunk) => { body += chunk; });
+      res.on('end', () => resolve(body));
+    });
+    req.on('error', reject);
+  });
+  assert.ok(html.includes('content="https://acabakim.com/onizleme.png"'));
+  assert.ok(html.includes('<link rel="canonical" href="https://acabakim.com/">'));
+  assert.ok(!html.includes('onrender.com'));
+});
+
 test('oyuncu karakterini seçer, değiştirir ve geçersiz karakter reddedilir', async () => {
   const host = await client();
   const created = await send(host, 'createRoom', { name: 'Ali', avatar: 12 });
