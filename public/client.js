@@ -1,4 +1,13 @@
 (() => {
+  // Ekran büyütmeyi tamamen kapat: iPhone Safari viewport'taki user-scalable=no'yu
+  // dikkate almadığı için iki parmak hareketini burada engelliyoruz.
+  for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
+    document.addEventListener(type, (event) => event.preventDefault(), { passive: false });
+  }
+  document.addEventListener('touchmove', (event) => {
+    if (event.touches.length > 1) event.preventDefault();
+  }, { passive: false });
+
   const SESSION_KEY = 'kim-acaba-oturum';
   const $ = (id) => document.getElementById(id);
   const screens = ['home', 'lobby', 'question', 'results', 'finished'];

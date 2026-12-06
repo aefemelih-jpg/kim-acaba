@@ -5,6 +5,11 @@ Canlı site: https://acabakim.com (eski adres https://kim-acaba.onrender.com da 
 
 ---
 
+## 06.12.2026 – Oyun ekranında büyütme kapatıldı
+
+- iPhone'da (Safari) bir yere arka arkaya hızlı iki kez dokununca sayfanın büyümesi engellendi; butonlara hızlı basmak artık ekranı kaydırmıyor.
+- İki parmakla büyütme de kapatıldı; oyun ekranı her zaman sabit boyutta kalıyor (Gizlilik sayfası hariç).
+
 ## 06.12.2026 – Yeni alan adı: acabakim.com
 
 - Oyun artık **https://acabakim.com** adresinde (www.acabakim.com da buraya yönlendiriyor). Kilit işaretli güvenli bağlantı var.

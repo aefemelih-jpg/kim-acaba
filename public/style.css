@@ -86,6 +86,8 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
+/* iPhone'da hızlı çift dokununca ekranın büyümesini engeller (iki parmakla büyütme client.js'te kapatılıyor). */
+html, body, button, a, label, input, [role="button"] { touch-action: manipulation; }
 
 body {
   margin: 0;
