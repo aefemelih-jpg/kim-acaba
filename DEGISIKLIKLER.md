@@ -5,6 +5,11 @@ Canlı site: https://acabakim.com (eski adres https://kim-acaba.onrender.com da 
 
 ---
 
+## 06.12.2026 – Ziyaret istatistikleri (Cloudflare Web Analytics)
+
+- Siteye kaç kişinin girdiğini görmek için Cloudflare Web Analytics eklendi (ana sayfa ve Gizlilik sayfası). Çerez kullanmaz, kimseyi tanımlamaz; istatistikler Cloudflare panelinden görülür.
+- Gizlilik ve KVKK sayfasına bu sayaç ve Cloudflare hakkında bilgi eklendi.
+
 ## 06.12.2026 – Oyun ekranında büyütme kapatıldı
 
 - iPhone'da (Safari) bir yere arka arkaya hızlı iki kez dokununca sayfanın büyümesi engellendi; butonlara hızlı basmak artık ekranı kaydırmıyor.
