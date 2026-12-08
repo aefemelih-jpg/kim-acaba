@@ -5,6 +5,14 @@ Canlı site: https://acabakim.com (eski adres https://kim-acaba.onrender.com da 
 
 ---
 
+## 08.12.2026 – Google'da logo ve açıklayıcı başlık
+
+- Google arama sonuçlarında sitenin yanında logomuz (mor kare içinde beyaz "?") görünsün diye logo ayrı resim dosyası olarak eklendi.
+- iPhone'da "Ana ekrana ekle" denince de aynı logo çıkacak.
+- Google'daki başlık "Acaba Kim? – Arkadaşlarla Anonim Oylama Oyunu" oldu.
+- Arama sonucundaki açıklama yazısı oyunu ve modları anlatacak şekilde yenilendi.
+- Google'a sitenin adının "Acaba Kim?" olduğu bildirildi.
+
 ## 06.12.2026 – Google için site haritası
 
 - Site Google Search Console'a eklendi (acabakim.com sahipliği doğrulandı).
