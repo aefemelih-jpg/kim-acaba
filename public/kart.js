@@ -5,7 +5,8 @@ window.KimKart = (() => {
   const H = 1920;
   const SITE = 'acabakim.com';
   const MODE_EMOJIS = { normal: '😄', kaos: '🔥', ask: '💋', duello: '⚔️', cift: '💞', dostluk: '🤝', benhic: '🙊', bumu: '⚖️', ozel: '✍️' };
-  const AWARD_EMOJIS = ['🏆', '🥇', '🎖️', '🌟', '🔥'];
+  // Sonuç satırlarının solundaki numaralı yuvarlakların renkleri: altın, gümüş, bronz, açık mor
+  const RANK_COLORS = ['#ffc845', '#d9dde6', '#eab184', '#e7e0f7'];
   const DISPLAY = '"Fredoka", "Segoe UI", system-ui, sans-serif';
   const BODY = 'ui-rounded, "SF Pro Rounded", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif';
   const EMOJI = '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
@@ -32,6 +33,18 @@ window.KimKart = (() => {
     const size = Number.parseFloat(ctx.font.match(/(\d+(?:\.\d+)?)px/)?.[1] ?? 40);
     const emojis = String(text).match(EMOJI_RE)?.length ?? 0;
     return ctx.measureText(text).width + emojis * size * 0.4;
+  }
+
+  const stripEmoji = (text) => String(text).replace(EMOJI_RE, '').replace(/\uFE0F/g, '').replace(/\s{2,}/g, ' ').trim();
+
+  // iPhone emojili yazıları ortalarken ve ölçerken şaşırıyor; bu yüzden emojiler her zaman yazıdan
+  // ayrı, sola hizalı ve tahmini genişlikle (yazı boyutunun ~1,15 katı) çizilir.
+  function emojiAt(ctx, emoji, centerX, baseline, size) {
+    const align = ctx.textAlign;
+    ctx.font = `${size}px ${EMOJI}`;
+    ctx.textAlign = 'left';
+    ctx.fillText(emoji, centerX - size * 0.58, baseline);
+    ctx.textAlign = align;
   }
 
   function roundRect(ctx, x, y, w, h, r) {
@@ -150,10 +163,8 @@ window.KimKart = (() => {
     ctx.strokeStyle = c.line;
     ctx.lineWidth = 3;
     ctx.stroke();
-    ctx.textAlign = 'center';
     ctx.fillStyle = c.ink;
-    ctx.font = `36px ${EMOJI}`;
-    ctx.fillText(MODE_EMOJIS[data.mode] ?? '🎲', pillX + 36 + emojiSlot / 2 - 10, 331);
+    emojiAt(ctx, MODE_EMOJIS[data.mode] ?? '🎲', pillX + 36 + emojiSlot / 2 - 6, 331, 36);
     ctx.font = `700 40px ${BODY}`;
     ctx.textAlign = 'left';
     ctx.fillText(modeText, pillX + 36 + emojiSlot, 332);
@@ -173,8 +184,7 @@ window.KimKart = (() => {
     ctx.textAlign = 'center';
 
     if (data.match) {
-      ctx.font = `110px ${EMOJI}`;
-      ctx.fillText(data.matchEmoji, W / 2, heroY + 150);
+      emojiAt(ctx, data.matchEmoji, W / 2, heroY + 150, 110);
       ctx.fillStyle = c.muted;
       ctx.font = `800 36px ${BODY}`;
       ctx.fillText(data.mode === 'dostluk' ? 'DOSTLUK UYUMUMUZ' : 'UYUMUMUZ', W / 2, heroY + 225);
@@ -183,10 +193,9 @@ window.KimKart = (() => {
       ctx.fillText(`${data.match.agreed}/${data.match.total}`, W / 2, heroY + 395);
       ctx.fillStyle = c.ink;
       ctx.font = `700 40px ${BODY}`;
-      wrap(ctx, data.matchText, W - 260, 2).forEach((line, i) => ctx.fillText(line, W / 2, heroY + 460 + i * 50));
+      wrap(ctx, stripEmoji(data.matchText), W - 260, 2).forEach((line, i) => ctx.fillText(line, W / 2, heroY + 460 + i * 50));
     } else if (data.star) {
-      ctx.font = `86px ${EMOJI}`;
-      ctx.fillText('👑', W / 2, heroY + 100);
+      emojiAt(ctx, '👑', W / 2, heroY + 100, 86);
       ctx.fillStyle = c.muted;
       ctx.font = `800 36px ${BODY}`;
       ctx.fillText('GECENİN YILDIZI', W / 2, heroY + 156);
@@ -210,8 +219,7 @@ window.KimKart = (() => {
       ctx.font = `800 38px ${BODY}`;
       ctx.fillText(`${data.star.wins} soruda zirvede`, W / 2, nameY + 58);
     } else {
-      ctx.font = `110px ${EMOJI}`;
-      ctx.fillText(data.mode === 'bumu' ? '⚖️' : data.mode === 'benhic' ? '🙊' : '🎉', W / 2, heroY + 190);
+      emojiAt(ctx, data.mode === 'bumu' ? '⚖️' : data.mode === 'benhic' ? '🙊' : '🎉', W / 2, heroY + 190, 110);
       ctx.fillStyle = c.ink;
       ctx.font = `700 96px ${DISPLAY}`;
       ctx.fillText('Oyun Özeti', W / 2, heroY + 330);
@@ -231,10 +239,14 @@ window.KimKart = (() => {
       ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
       roundRect(ctx, 70, y, W - 140, rowH, 36);
       ctx.fill();
-      ctx.textAlign = 'center';
-      ctx.font = `56px ${EMOJI}`;
+      ctx.fillStyle = RANK_COLORS[index];
+      ctx.beginPath();
+      ctx.arc(140, y + rowH / 2, 36, 0, Math.PI * 2);
+      ctx.fill();
       ctx.fillStyle = c.ink;
-      ctx.fillText(AWARD_EMOJIS[index], 140, y + rowH / 2 + 20);
+      ctx.textAlign = 'center';
+      ctx.font = `700 40px ${DISPLAY}`;
+      ctx.fillText(String(index + 1), 140, y + rowH / 2 + 14);
 
       // Sağda yüzde
       ctx.font = `700 46px ${DISPLAY}`;
@@ -264,7 +276,13 @@ window.KimKart = (() => {
     ctx.textAlign = 'center';
     ctx.fillStyle = c.ink;
     ctx.font = `700 52px ${DISPLAY}`;
-    ctx.fillText('Sen de arkadaşlarınla oyna 👇', W / 2, H - 250);
+    const inviteText = 'Sen de arkadaşlarınla oyna';
+    const inviteWidth = ctx.measureText(inviteText).width;
+    const inviteX = (W - (inviteWidth + 14 + 52)) / 2;
+    ctx.textAlign = 'left';
+    ctx.fillText(inviteText, inviteX, H - 250);
+    emojiAt(ctx, '👇', inviteX + inviteWidth + 14 + 30, H - 250, 48);
+    ctx.textAlign = 'center';
     ctx.font = `700 64px ${DISPLAY}`;
     const siteWidth = ctx.measureText(SITE).width + 120;
     ctx.fillStyle = c.accentDark;

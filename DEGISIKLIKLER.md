@@ -5,6 +5,12 @@ Canlı site: https://acabakim.com (eski adres https://kim-acaba.onrender.com da 
 
 ---
 
+## 14.12.2026 – Sonuç kartı iPhone düzeltmesi
+
+- iPhone'da kartın üstündeki mod yazısının (özellikle "Bu mu O mu modu") kutudan sağa taşması kesin olarak düzeltildi: iPhone başında emoji olan yazıları yanlış ortalıyordu, artık emojiler yazıdan ayrı çiziliyor.
+- Sonuç satırlarının solundaki madalya emojileri iPhone'da kayıyordu; yerlerine altın, gümüş, bronz renkli 1-2-3-4 numaralı yuvarlaklar geldi.
+- Telefonların eski kart dosyasını hafızadan kullanmaması için dosyalara sürüm numarası eklendi.
+
 ## 14.12.2026 – Sonuç kartı düzeltmeleri
 
 - iPhone'da Bu mu O mu kartında "Bu mu O mu modu" yazısının kutudan taşması düzeltildi (iPhone bazı emojilerin genişliğini yanlış hesaplıyordu).
