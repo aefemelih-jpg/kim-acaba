@@ -5,6 +5,13 @@ Canlı site: https://acabakim.com (eski adres https://kim-acaba.onrender.com da 
 
 ---
 
+## 14.12.2026 – Paylaşılabilir sonuç kartı
+
+- Oyun sonu ekranına "📸 Sonucu paylaş" düğmesi eklendi.
+- Düğmeye basınca oyunun sonucu story boyutunda şık bir resim olarak hazırlanıyor: oynanan mod, Gecenin Yıldızı (karakteriyle birlikte) ya da çiftlerde uyum puanı, en çok oy alan 4 sonuç ve en altta "Sen de arkadaşlarınla oyna – acabakim.com".
+- Telefonda tek tuşla paylaş menüsü açılıyor (Instagram story, WhatsApp vb.); bilgisayarda resim indiriliyor.
+- Resim sadece oyuncunun telefonunda hazırlanıyor, hiçbir yere gönderilmiyor.
+
 ## 14.12.2026 – Soru temizliği (154 soru çıkarıldı)
 
 - Bu mu O mu modundan "pizza mı hamburger mi", "uçmak mı görünmez olmak mı" gibi basit tercihler çıkarıldı; sadece insanı gerçekten arada bırakan ikilemler kaldı (37 soru).

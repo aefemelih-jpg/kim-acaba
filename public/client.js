@@ -513,6 +513,35 @@
     return `${value}${suffix}`;
   }
 
+  // Bir ödül satırının cevabı: kazananın adı ya da grubun seçimi.
+  function awardAnswer(award) {
+    if (!award.choice) return award.winners.map((winner) => winner.name).join(' & ');
+    // Ben Hiç: "Grubun %60'ı yapmış", Bu mu O mu: çoğunluğun seçtiği.
+    if (state.mode === 'benhic') {
+      return award.percent === 0 ? 'Kimse yapmamış 😇' : award.percent === 100 ? 'Herkes yapmış 🙌' : `Grubun %${percentWithSuffix(award.percent)} yapmış`;
+    }
+    return award.tie ? 'Tam ortadan bölündünüz ⚖️' : `${award.choice.emoji} ${award.choice.label}`;
+  }
+
+  // Oyun sonu sonuçlarından paylaşım kartı (kart.js) için gereken bilgiler.
+  function openShareCard() {
+    const star = state.star;
+    const starPlayer = star && star.names.length === 1
+      ? state.players.find((player) => player.name === star.names[0])
+      : null;
+    KimKart.open({
+      mode: state.mode,
+      modeLabel: MODE_LABELS[state.mode] ?? 'Normal',
+      star,
+      starAvatar: starPlayer ? avatarSvg(starPlayer) : null,
+      match: state.match,
+      matchEmoji: PAIR_ICONS[state.mode] ?? '💞',
+      matchText: $('match-text').textContent,
+      playerCount: state.players.length,
+      awards: (state.awards ?? []).map((award) => ({ question: award.question, answer: awardAnswer(award), percent: award.percent })),
+    });
+  }
+
   function renderFinished() {
     const awards = state.awards ?? [];
     // Ben Hiç ve Bu mu O mu'da kişi ödülü yok; grubun cevaplarının özeti gösterilir.
@@ -562,14 +591,7 @@
       question.textContent = award.question;
       const name = document.createElement('span');
       name.className = 'award-name';
-      if (award.choice) {
-        // Ben Hiç: "Grubun %60'ı yapmış", Bu mu O mu: çoğunluğun seçtiği.
-        name.textContent = state.mode === 'benhic'
-          ? (award.percent === 0 ? 'Kimse yapmamış 😇' : award.percent === 100 ? 'Herkes yapmış 🙌' : `Grubun %${percentWithSuffix(award.percent)} yapmış`)
-          : (award.tie ? 'Tam ortadan bölündünüz ⚖️' : `${award.choice.emoji} ${award.choice.label}`);
-      } else {
-        name.textContent = award.winners.map((winner) => winner.name).join(' & ');
-      }
+      name.textContent = awardAnswer(award);
       body.append(question, name);
 
       const percent = document.createElement('span');
@@ -746,6 +768,7 @@
   });
   $('next-button').addEventListener('click', () => request('nextQuestion'));
   $('again-button').addEventListener('click', () => request('playAgain'));
+  $('share-button').addEventListener('click', openShareCard);
 
   $('leave-button').addEventListener('click', leaveRoom);
   $('finished-leave').addEventListener('click', leaveRoom);

@@ -273,6 +273,7 @@
       <p id="finish-secret" class="hint centered">Oylar gizli kaldı. Kim kimi seçti, hiç kimse bilmiyor.</p>
 
       <div class="bottom-actions">
+        <button id="share-button" class="button secondary" type="button">📸 Sonucu paylaş</button>
         <button id="again-button" class="button primary" type="button" hidden>Tekrar oyna</button>
         <p id="finished-wait" class="hint centered" hidden>Oda kurucusu yeni oyunu başlatabilir.</p>
         <button id="finished-leave" class="button ghost" type="button">Odadan çık</button>
@@ -289,6 +290,19 @@
         <button id="confirm-cancel" class="button secondary" type="button">Vazgeç</button>
         <button id="confirm-ok" class="button primary" type="button"></button>
       </div>
+    </div>
+  </div>
+
+  <!-- Paylaşım kartı önizlemesi -->
+  <div id="share-card" class="modal" role="dialog" aria-modal="true" aria-labelledby="share-card-title" hidden>
+    <div class="modal-card share-card-modal">
+      <div class="sheet-head">
+        <h2 id="share-card-title">Sonuç kartın</h2>
+        <button class="close-button" type="button" data-close aria-label="Kapat">✕</button>
+      </div>
+      <img id="share-card-image" class="share-card-image" alt="Oyun sonucunun paylaşım kartı">
+      <p id="share-card-status" class="hint"></p>
+      <button id="share-card-share" class="button primary" type="button">📲 Story'de paylaş</button>
     </div>
   </div>
 
@@ -366,6 +380,7 @@
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="avatar.js"></script>
+  <script src="kart.js"></script>
   <script src="client.js"></script>
   <script src="tutorial.js"></script>
   <script src="yilbasi.js"></script><!-- YILBAŞI TEMASI: 10 Ocak sonrası bu satırı sil -->

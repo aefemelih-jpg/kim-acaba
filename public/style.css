@@ -932,3 +932,20 @@ input.invalid:focus { box-shadow: 0 0 0 4px var(--danger-ring); }
 .site-footer a { color: var(--accent-text); font-weight: 700; text-decoration: none; }
 .site-footer a:hover { text-decoration: underline; }
 .age-note { margin-top: 8px; }
+
+/* Paylaşım kartı önizlemesi */
+.share-card-modal { gap: 12px; }
+.share-card-image {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: min(58vh, 520px);
+  aspect-ratio: 9 / 16;
+  margin: 0 auto;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--surface-soft);
+  object-fit: contain;
+}
+.share-card-image.loading { animation: pulse 1s ease-in-out infinite alternate; }
+@keyframes pulse { to { opacity: 0.5; } }
