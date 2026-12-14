@@ -5,6 +5,10 @@ Canlı site: https://acabakim.com (eski adres https://kim-acaba.onrender.com da 
 
 ---
 
+## 14.12.2026 – Güncellemeler telefonlara hemen ulaşsın
+
+- Ana sayfa artık her açılışta sunucudan yeniden isteniyor; telefonlar (özellikle iPhone) güncellemeden sonra eski sayfayı hafızadan göstermeyecek.
+
 ## 14.12.2026 – Sonuç kartı iPhone düzeltmesi
 
 - iPhone'da kartın üstündeki mod yazısının (özellikle "Bu mu O mu modu") kutudan sağa taşması kesin olarak düzeltildi: iPhone başında emoji olan yazıları yanlış ortalıyordu, artık emojiler yazıdan ayrı çiziliyor.

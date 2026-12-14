@@ -228,6 +228,8 @@ function createGameServer(overrides = {}) {
     const host = /^[a-z0-9.:-]+$/i.test(req.get('host') ?? '') ? req.get('host') : 'localhost';
     // Eski Render adresinden (kim-acaba.onrender.com) gelenler de paylaşımlarda asıl alan adını görsün.
     const siteUrl = host.endsWith('.onrender.com') ? MAIN_SITE_URL : `${req.protocol}://${host}`;
+    // Ana sayfa her açılışta yeniden istenir; böylece telefonlar güncellemeden sonra eski sayfayı göstermez.
+    res.set('Cache-Control', 'no-cache');
     res.type('html').send(indexTemplate.replaceAll('__SITE_URL__', siteUrl));
   });
   app.use(express.static(path.join(__dirname, 'public'), { index: false }));
