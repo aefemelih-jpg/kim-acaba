@@ -5,6 +5,11 @@ Canlı site: https://acabakim.com (eski adres https://kim-acaba.onrender.com da 
 
 ---
 
+## 14.12.2026 – Google başlığında "Acaba Kim?" önce
+
+- Google arama sonucundaki başlık "Acaba Kim? Oyunu: Arkadaşlarla Anonim Oylama" oldu; artık önce oyunun adı, sonra açıklama cümlesi görünecek (eski başlıkta Google oyunun adını kesip sadece cümleyi gösterebiliyordu).
+- Google'a sitenin "Acaba Kim" diye de arandığı bildirildi.
+
 ## 08.12.2026 – Google'da logo ve açıklayıcı başlık
 
 - Google arama sonuçlarında sitenin yanında logomuz (mor kare içinde beyaz "?") görünsün diye logo ayrı resim dosyası olarak eklendi.
