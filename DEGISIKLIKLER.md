@@ -5,6 +5,14 @@ Canlı site: https://acabakim.com (eski adres https://kim-acaba.onrender.com da 
 
 ---
 
+## 14.12.2026 – Yılbaşı teması (geçici)
+
+- Site yılbaşı için süslendi: en üstte yanıp sönen renkli ışıklar, arkada yağan kar, sayfanın altında karlı tepe ve çam ağaçları.
+- Logodaki "?" kutusuna Noel Baba şapkası takıldı.
+- Ana renk mordan yılbaşı kırmızısına döndü, "Kim?" altındaki çizgi çam yeşili oldu; gece modunda zemin koyu gece mavisi.
+- Giriş ekranına "🎄 Mutlu yıllar! 2027'ye arkadaşlarınla gir" etiketi eklendi.
+- Geçici: 10 Ocak 2027 sonrası kaldırılıp site eski mor haline döndürülecek.
+
 ## 14.12.2026 – Google başlığında "Acaba Kim?" önce
 
 - Google arama sonucundaki başlık "Acaba Kim? Oyunu: Arkadaşlarla Anonim Oylama" oldu; artık önce oyunun adı, sonra açıklama cümlesi görünecek (eski başlıkta Google oyunun adını kesip sadece cümleyi gösterebiliyordu).

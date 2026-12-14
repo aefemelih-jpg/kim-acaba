@@ -1,0 +1,173 @@
+/* ==========================================================================
+   YILBAŞI TEMASI (geçici, Aralık 2026 – Ocak 2027)
+   Kapatmak için index.html'deki "YILBAŞI TEMASI" satırlarını silmek yeterli;
+   bu dosya ve yilbasi.js başka hiçbir yere dokunmaz.
+   ========================================================================== */
+
+/* Renkler: mor yerine yılbaşı kırmızısı, sarı altın olarak kalıyor */
+:root {
+  --bg: #fbf5f3;
+  --surface-soft: #fbf0ee;
+  --line: #f0dfdc;
+  --accent: #d23b4b;
+  --accent-dark: #a8243a;
+  --accent-soft: #fdecec;
+  --accent-mid: #f5c2c4;
+  --accent-text: #b0283d;
+  --accent-hover: #df5161;
+  --pine: #2f8a57;
+}
+:root[data-theme="dark"] {
+  --bg: #0f1a2b;
+  --surface: #182539;
+  --surface-soft: #1f2e46;
+  --line: #2b3c58;
+  --accent: #e0505f;
+  --accent-dark: #a92d40;
+  --accent-soft: #3a2232;
+  --accent-mid: #6e3446;
+  --accent-text: #ff9aa4;
+  --accent-hover: #e86a77;
+  --pine: #4cb07a;
+}
+
+/* Sayfanın en üstünde yanıp sönen yılbaşı ışıkları */
+.xmas-lights {
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 34px;
+  z-index: 30;
+  pointer-events: none;
+  display: flex;
+  justify-content: space-around;
+  overflow: hidden;
+}
+.xmas-lights::before {
+  /* ışıkların asılı olduğu kablo */
+  content: "";
+  position: absolute;
+  left: -2%;
+  right: -2%;
+  top: -14px;
+  height: 28px;
+  border-bottom: 2px solid #4a5a4f;
+  border-radius: 0 0 50% 50% / 0 0 100% 100%;
+  opacity: 0.55;
+}
+.xmas-lights span {
+  position: relative;
+  top: 9px;
+  width: 9px;
+  height: 14px;
+  border-radius: 50% 50% 45% 45%;
+  background: var(--c);
+  box-shadow: 0 2px 10px 1px var(--c);
+  animation: xmas-blink 2.4s ease-in-out infinite;
+  animation-delay: var(--d);
+}
+.xmas-lights span::before {
+  /* ampul duyu */
+  content: "";
+  position: absolute;
+  top: -4px;
+  left: 2px;
+  width: 5px;
+  height: 5px;
+  border-radius: 1px;
+  background: #4a5a4f;
+}
+@keyframes xmas-blink { 50% { opacity: 0.35; box-shadow: none; } }
+
+/* Kar taneleri */
+.xmas-snow {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.xmas-snow i {
+  position: absolute;
+  top: -12px;
+  left: var(--x);
+  width: var(--s);
+  height: var(--s);
+  border-radius: 50%;
+  background: #fff;
+  opacity: var(--o);
+  box-shadow: 0 0 3px rgb(160 170 200 / 0.6);
+  animation: xmas-fall var(--t) linear infinite;
+  animation-delay: var(--d);
+}
+:root[data-theme="light"] .xmas-snow i { background: #c9d4ea; box-shadow: 0 0 2px rgb(110 125 165 / 0.6); }
+@keyframes xmas-fall {
+  to { transform: translate3d(var(--drift), 105vh, 0); }
+}
+/* Kar sayfanın içeriğinin arkasında kalsın */
+.app { position: relative; z-index: 1; }
+.app { padding-top: max(36px, env(safe-area-inset-top)); }
+
+/* Logonun üstünde Noel Baba şapkası */
+.logo-mark { position: relative; overflow: visible; }
+.logo-mark::before {
+  content: "";
+  position: absolute;
+  top: -27px;
+  right: -20px;
+  width: 54px;
+  height: 46px;
+  transform: rotate(22deg);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 50'%3E%3Cpath d='M8 38 C 14 18 26 6 42 6 C 50 6 54 14 52 24 L 50 36 Z' fill='%23d23b4b'/%3E%3Cpath d='M42 6 C 50 6 54 14 52 24' fill='none' stroke='%23a8243a' stroke-width='2'/%3E%3Crect x='3' y='33' width='52' height='12' rx='6' fill='%23ffffff'/%3E%3Ccircle cx='51' cy='26' r='6.5' fill='%23ffffff'/%3E%3C/svg%3E") no-repeat center / contain;
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.15));
+}
+
+/* "Kim?" altındaki dalga: çam yeşili */
+.title .accent::after {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 12' preserveAspectRatio='none'%3E%3Cpath d='M2 8 Q 15 2 28 7 T 54 7 T 80 6 T 98 5' fill='none' stroke='%232f8a57' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat center / 100% 100%;
+}
+
+/* Giriş ekranındaki "Mutlu yıllar" etiketi */
+.xmas-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  padding: 6px 14px;
+  border: 1px solid var(--gold-line);
+  border-radius: 999px;
+  background: var(--gold-soft);
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+/* Sayfanın altında, içeriğin arkasında kalan çam ormanı */
+.xmas-forest {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: clamp(130px, 22vh, 210px);
+  z-index: 0;
+  pointer-events: none;
+}
+.xmas-tree.back { fill: #d9e9df; }
+.xmas-tree.front { fill: #b5d6c1; }
+.xmas-tree .trunk { fill: #d8c3b4; }
+.xmas-tree .cap { fill: #ffffff; }
+.xmas-tree .star { fill: #ffc845; }
+.xmas-hill { fill: #eef3f8; }
+.xmas-ground { fill: #ffffff; }
+:root[data-theme="dark"] .xmas-tree.back { fill: #17302f; }
+:root[data-theme="dark"] .xmas-tree.front { fill: #1f423b; }
+:root[data-theme="dark"] .xmas-tree .trunk { fill: #3a2f2c; }
+:root[data-theme="dark"] .xmas-tree .cap { fill: #dfe7f2; }
+:root[data-theme="dark"] .xmas-hill { fill: #1b2a40; }
+:root[data-theme="dark"] .xmas-ground { fill: #c8d3e4; opacity: 0.9; }
+
+/* Hareket azaltma tercihi olanlarda kar yağmaz, ışıklar sabit durur */
+@media (prefers-reduced-motion: reduce) {
+  .xmas-snow { display: none; }
+  .xmas-lights span { animation: none; }
+}
