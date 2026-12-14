@@ -25,6 +25,15 @@ window.KimKart = (() => {
     };
   }
 
+  // iPhone (Safari) "⚖️" gibi emojilerin genişliğini olduğundan dar ölçer; yazı kutudan taşmasın diye
+  // her emoji için yazı boyutunun bir kısmı kadar pay eklenir.
+  const EMOJI_RE = /\p{Extended_Pictographic}/gu;
+  function measure(ctx, text) {
+    const size = Number.parseFloat(ctx.font.match(/(\d+(?:\.\d+)?)px/)?.[1] ?? 40);
+    const emojis = String(text).match(EMOJI_RE)?.length ?? 0;
+    return ctx.measureText(text).width + emojis * size * 0.4;
+  }
+
   function roundRect(ctx, x, y, w, h, r) {
     ctx.beginPath();
     ctx.roundRect(x, y, w, h, r);
@@ -37,14 +46,14 @@ window.KimKart = (() => {
     let line = '';
     for (const word of words) {
       const test = line ? `${line} ${word}` : word;
-      if (ctx.measureText(test).width <= width || !line) line = test;
+      if (measure(ctx, test) <= width || !line) line = test;
       else { lines.push(line); line = word; }
     }
     if (line) lines.push(line);
     if (lines.length > maxLines) {
       lines.length = maxLines;
       let last = lines[maxLines - 1];
-      while (last.length && ctx.measureText(`${last}…`).width > width) last = last.slice(0, -1);
+      while (last.length && measure(ctx, `${last}…`) > width) last = [...last].slice(0, -1).join('');
       lines[maxLines - 1] = `${last.trimEnd()}…`;
     }
     return lines;
@@ -55,7 +64,7 @@ window.KimKart = (() => {
     let current = size;
     do {
       ctx.font = `${weight} ${current}px ${family}`;
-      if (ctx.measureText(text).width <= width) break;
+      if (measure(ctx, text) <= width) break;
       current -= 4;
     } while (current > min);
     return current;
@@ -128,18 +137,27 @@ window.KimKart = (() => {
     ctx.fillText(word2, textX + ctx.measureText(word1).width, 205);
 
     // Mod etiketi
-    const modeText = `${MODE_EMOJIS[data.mode] ?? '🎲'}  ${data.modeLabel} modu`;
+    // Emoji sabit genişlikte ayrı bir yuvaya, yazı yanına çizilir (emoji ölçüsüne güvenilmez).
+    const modeText = `${data.modeLabel} modu`;
     ctx.font = `700 40px ${BODY}`;
-    const pillWidth = ctx.measureText(modeText).width + 72;
+    const labelWidth = ctx.measureText(modeText).width;
+    const emojiSlot = 60;
+    const pillWidth = 36 + emojiSlot + labelWidth + 40;
+    const pillX = (W - pillWidth) / 2;
     ctx.fillStyle = '#fff';
-    roundRect(ctx, (W - pillWidth) / 2, 280, pillWidth, 76, 38);
+    roundRect(ctx, pillX, 280, pillWidth, 76, 38);
     ctx.fill();
     ctx.strokeStyle = c.line;
     ctx.lineWidth = 3;
     ctx.stroke();
-    ctx.fillStyle = c.ink;
     ctx.textAlign = 'center';
-    ctx.fillText(modeText, W / 2, 332);
+    ctx.fillStyle = c.ink;
+    ctx.font = `36px ${EMOJI}`;
+    ctx.fillText(MODE_EMOJIS[data.mode] ?? '🎲', pillX + 36 + emojiSlot / 2 - 10, 331);
+    ctx.font = `700 40px ${BODY}`;
+    ctx.textAlign = 'left';
+    ctx.fillText(modeText, pillX + 36 + emojiSlot, 332);
+    ctx.textAlign = 'center';
 
     // Ana kart: Gecenin Yıldızı, uyum puanı ya da oyun özeti
     const heroY = 400;
@@ -286,9 +304,9 @@ window.KimKart = (() => {
 
     const file = new File([currentBlob], 'acaba-kim-sonuc.png', { type: 'image/png' });
     const canShare = Boolean(navigator.canShare?.({ files: [file] }));
-    share.textContent = canShare ? '📲 Story\'de paylaş' : '⬇️ Resmi indir';
+    share.textContent = canShare ? '📲 Paylaş' : '⬇️ Resmi indir';
     status.textContent = canShare
-      ? 'Açılan menüden Instagram\'ı seçip story\'ne ekleyebilirsin.'
+      ? 'Açılan menüden Instagram\'ı, sonra "Hikaye"yi seç.'
       : 'Resmi indirip istediğin yerde paylaşabilirsin.';
     share.onclick = async () => {
       if (canShare) {

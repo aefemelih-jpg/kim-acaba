@@ -5,6 +5,13 @@ Canlı site: https://acabakim.com (eski adres https://kim-acaba.onrender.com da 
 
 ---
 
+## 14.12.2026 – Sonuç kartı düzeltmeleri
+
+- iPhone'da Bu mu O mu kartında "Bu mu O mu modu" yazısının kutudan taşması düzeltildi (iPhone bazı emojilerin genişliğini yanlış hesaplıyordu).
+- Kartta emojili cevapların taşmaması için pay bırakıldı.
+- Paylaş düğmesinin adı "📲 Paylaş" oldu ve üstüne "Açılan menüden Instagram'ı, sonra Hikaye'yi seç" açıklaması eklendi.
+- Kendi Soruların modunda kartta "Özel modu" yerine "Kendi Soruların modu" yazıyor.
+
 ## 14.12.2026 – Paylaşılabilir sonuç kartı
 
 - Oyun sonu ekranına "📸 Sonucu paylaş" düğmesi eklendi.

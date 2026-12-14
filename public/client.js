@@ -531,7 +531,7 @@
       : null;
     KimKart.open({
       mode: state.mode,
-      modeLabel: MODE_LABELS[state.mode] ?? 'Normal',
+      modeLabel: state.mode === 'ozel' ? 'Kendi Soruların' : (MODE_LABELS[state.mode] ?? 'Normal'),
       star,
       starAvatar: starPlayer ? avatarSvg(starPlayer) : null,
       match: state.match,
