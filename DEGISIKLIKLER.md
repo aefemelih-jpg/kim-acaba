@@ -5,6 +5,14 @@ Canlı site: https://acabakim.com (eski adres https://kim-acaba.onrender.com da 
 
 ---
 
+## 14.12.2026 – Soru temizliği (154 soru çıkarıldı)
+
+- Bu mu O mu modundan "pizza mı hamburger mi", "uçmak mı görünmez olmak mı" gibi basit tercihler çıkarıldı; sadece insanı gerçekten arada bırakan ikilemler kaldı (37 soru).
+- Anlamsız ya da sıkıcı sorular çıkarıldı (10 soru).
+- Aynı mod içinde birbirinin neredeyse aynısı olan sorulardan biri çıkarıldı (68 soru).
+- Farklı modlarda aynısı bulunan sorular çıkarıldı, böylece mod değiştirince aynı soru tekrar gelmiyor (39 soru).
+- Yeni soru sayıları: Normal 246, Kaos 204, Aşk & Flört 222, Düello 242, Sevgililer 152, Dostluk 256, Ben Hiç 241, Bu mu O mu 214.
+
 ## 14.12.2026 – Yılbaşı teması (geçici)
 
 - Site yılbaşı için süslendi: en üstte yanıp sönen renkli ışıklar, arkada yağan kar, sayfanın altında karlı tepe ve çam ağaçları.
